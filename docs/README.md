@@ -32,6 +32,7 @@ reused or renumbered; a dropped rule stays listed as *withdrawn*.
 | `DATA-` | data_model.md |
 | `WEB-` | website_api.md |
 | `DEV-` | development.md |
+| `ADMIN-` | website_api.md (operator admin) |
 
 ## Terms
 | term | meaning |

@@ -67,8 +67,11 @@ The in/out arrows over the snapshot are drawn in the browser from the zone set: 
 towards that side counts as `in`. This matches the edge's `compute_crossing_arrows()`.
 
 ## Operator: Django admin
-- Device list with filters (badge, status, is_public, last report, software version); actions *verify*, *flag*,
-  *reset to new*, *block*, *unblock*.
-- Device page: latest snapshot with zones drawn over it, counting points with their placement on a small map,
-  recent `ReportRequest` rows.
-- Lists of conflicting buckets (RPT-BKT-6) and rejected signatures (RPT-LOG-2).
+- **ADMIN-1** `/admin/` is open to staff only.
+- **ADMIN-2** Device list with filters (badge, status, is_public, software version) and actions *mark verified*,
+  *mark flagged*, *reset to new*, *block* (PAIR-BLK-1), *unblock* (key valid again, status `active`).
+- **ADMIN-3** Device page: the latest snapshot with the current zones and each line's "in" arrow drawn over it
+  (zone names from devices are escaped), counting points with their placement.
+- **ADMIN-4** `CountBucket`, `ReportRequest`, `ZoneSet` and activations are read-only in the admin.
+- **ADMIN-5** Conflicting buckets (RPT-BKT-6) are listed. Rejected signatures (RPT-LOG-2) are in the server log, not
+  in the database.

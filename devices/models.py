@@ -62,6 +62,14 @@ class Device(models.Model):
         self.save(update_fields=["status"])
 
     @transaction.atomic
+    def unblock(self) -> None:
+        RevokedDeviceKey.objects.filter(
+            public_key=bytes(self.public_key), reason=RevokedDeviceKey.Reason.BLOCKED
+        ).delete()
+        self.status = self.Status.ACTIVE
+        self.save(update_fields=["status"])
+
+    @transaction.atomic
     def replace_key(self, new_public_key: bytes) -> None:
         self.revoke_key(RevokedDeviceKey.Reason.REPLACED)
         self.public_key = new_public_key
