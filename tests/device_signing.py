@@ -46,3 +46,37 @@ def post_signed_body(client, endpoint: str, body_bytes: bytes, device_key: Simul
 
 def post_signed_json(client, endpoint: str, request_body: dict, device_key: SimulatedDeviceKey, device_id: str | None):
     return post_signed_body(client, endpoint, json.dumps(request_body).encode(), device_key, device_id)
+
+
+TINY_JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 60 + b"\xff\xd9"
+
+
+def snapshot_headers(captured_at: str, zone_set_hash: str = "sha256:zones") -> dict:
+    return {
+        "X-Report-Format": REPORT_FORMAT,
+        "X-Captured-At": captured_at,
+        "X-Zone-Set-Hash": zone_set_hash,
+        "X-Software-Version": "0.1.0",
+    }
+
+
+def snapshot_signed_message(signed_headers: dict, jpeg_bytes: bytes) -> bytes:
+    import hashlib
+
+    signed_fields = [
+        signed_headers["X-Report-Format"],
+        signed_headers["X-Captured-At"],
+        signed_headers["X-Zone-Set-Hash"],
+    ]
+    return "\n".join([*signed_fields, hashlib.sha256(jpeg_bytes).hexdigest()]).encode()
+
+
+def post_snapshot(client, device_id: str, device_key: SimulatedDeviceKey, captured_at: str, jpeg_bytes=TINY_JPEG):
+    signed_headers = snapshot_headers(captured_at)
+    signature = device_key.sign_base64(snapshot_signed_message(signed_headers, jpeg_bytes))
+    return client.post(
+        "/api/report/v1/snapshots",
+        data=jpeg_bytes,
+        content_type="image/jpeg",
+        headers=signed_headers | {"X-Device-Id": device_id, "X-Signature": signature},
+    )

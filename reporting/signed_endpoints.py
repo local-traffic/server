@@ -2,7 +2,7 @@ import logging
 from collections.abc import Callable
 from datetime import datetime
 from functools import wraps
-from typing import NamedTuple
+from typing import NamedTuple, Protocol
 
 from django.db import transaction
 from django.http import HttpRequest, JsonResponse
@@ -11,7 +11,13 @@ from django.views.decorators.csrf import csrf_exempt
 
 from devices.models import Device
 from reporting.device_authentication import authenticate_device
-from reporting.envelope import DeviceReportEnvelope, ReportEnvelope, parse_json_object, validate_report_body
+from reporting.envelope import (
+    ClockStatus,
+    DeviceReportEnvelope,
+    SoftwareVersion,
+    parse_json_object,
+    validate_report_body,
+)
 from reporting.models import ReportRequest
 from reporting.rejections import ReportRejection, invalid_field
 from reporting.utc_time import format_utc_timestamp
@@ -20,7 +26,18 @@ MAX_JSON_BODY_BYTES = 1024 * 1024
 
 rejected_signature_log = logging.getLogger("reporting.rejected_signatures")
 
-ReportProcessor = Callable[[Device, dict, ReportRequest], dict]
+
+class LoggedReportFields(Protocol):
+    """What the request log reads from a parsed report: JSON envelopes and snapshot headers both provide it."""
+
+    format: str
+    software: SoftwareVersion
+    clock: ClockStatus | None
+    sent_at: datetime | None
+
+
+ReportProcessor = Callable[[Device, object, ReportRequest], dict]
+ReportParser = Callable[[Device], tuple[object, LoggedReportFields]]
 
 
 class SignedBody(NamedTuple):
@@ -51,8 +68,8 @@ def log_rejected_signature(request: HttpRequest, rejection: ReportRejection) -> 
         )
 
 
-def clock_offset_ms(received_at: datetime, envelope: ReportEnvelope | None) -> int | None:
-    if envelope is None:
+def clock_offset_ms(received_at: datetime, envelope: LoggedReportFields | None) -> int | None:
+    if envelope is None or envelope.sent_at is None:
         return None
     return round((received_at - envelope.sent_at).total_seconds() * 1000)
 
@@ -62,7 +79,7 @@ def store_report_request(
     endpoint_name: str,
     signed_body: SignedBody,
     received_at: datetime,
-    envelope: ReportEnvelope | None,
+    envelope: LoggedReportFields | None,
     response_status: int,
 ) -> ReportRequest:
     return ReportRequest.objects.create(
@@ -79,7 +96,7 @@ def store_report_request(
     )
 
 
-def record_accepted_report(device: Device, envelope: ReportEnvelope, received_at: datetime) -> None:
+def record_accepted_report(device: Device, envelope: LoggedReportFields, received_at: datetime) -> None:
     device.last_report_at = received_at
     device.software_version = envelope.software.version
     device.save(update_fields=["last_report_at", "software_version"])
@@ -107,12 +124,16 @@ def parse_device_envelope(device: Device, body_bytes: bytes) -> tuple[dict, Devi
 
 
 def process_signed_report(
-    device: Device, endpoint_name: str, signed_body: SignedBody, process_report: ReportProcessor
+    device: Device,
+    endpoint_name: str,
+    signed_body: SignedBody,
+    parse_report: ReportParser,
+    process_report: ReportProcessor,
 ) -> JsonResponse:
     received_at = timezone.now()
     envelope = None
     try:
-        report_body, envelope = parse_device_envelope(device, signed_body.body_bytes)
+        report_body, envelope = parse_report(device)
         with transaction.atomic():
             lock_device_reports(device)
             report_request = store_report_request(device, endpoint_name, signed_body, received_at, envelope, 200)
@@ -136,7 +157,11 @@ def signed_json_endpoint(endpoint_name: str):
                 log_rejected_signature(request, rejection)
                 return rejection.as_response()
             signed_body = SignedBody(body_bytes, request.headers["X-Signature"])
-            return process_signed_report(device, endpoint_name, signed_body, process_report)
+
+            def parse_json_report(reporting_device: Device) -> tuple[dict, DeviceReportEnvelope]:
+                return parse_device_envelope(reporting_device, body_bytes)
+
+            return process_signed_report(device, endpoint_name, signed_body, parse_json_report, process_report)
 
         return signed_report_view
 

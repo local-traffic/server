@@ -1,9 +1,10 @@
 from django.db import models
 
+from api.append_only import AppendOnlyModel
 from devices.models import Device
 
 
-class ReportRequest(models.Model):
+class ReportRequest(AppendOnlyModel):
     device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="report_requests")
     endpoint = models.CharField(max_length=20)
     received_at = models.DateTimeField()
@@ -35,3 +36,9 @@ class ZoneSetActivation(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["zone_set", "active_from"], name="unique_activation_per_zone_set")
         ]
+
+
+class SceneSnapshot(models.Model):
+    device = models.OneToOneField(Device, on_delete=models.CASCADE, related_name="scene_snapshot")
+    captured_at = models.DateTimeField()
+    zone_set_hash = models.CharField(max_length=80)

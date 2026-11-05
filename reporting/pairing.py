@@ -7,7 +7,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from devices.models import Device, PairAttempt, PairingCode, RevokedDeviceKey
 from devices.pairing_codes import hash_pairing_code
-from reporting.device_authentication import is_signature_valid
+from reporting.device_authentication import device_revoked, is_signature_valid
 from reporting.envelope import PairRequest, parse_json_object, validate_report_body
 from reporting.rejections import ReportRejection, bad_signature, invalid_field
 from reporting.signed_endpoints import (
@@ -60,11 +60,25 @@ def default_device_name(owner) -> str:
     return f"Device {owner.devices.count() + 1}"
 
 
-def pair_device(pairing_code: PairingCode, public_key: bytes, now: datetime) -> Device:
+def replace_device_key(target_device: Device, public_key: bytes) -> Device:
+    if target_device.status == Device.Status.BLOCKED:
+        raise device_revoked()
+    target_device.replace_key(public_key)
+    return target_device
+
+
+def create_owner_device(pairing_code: PairingCode, public_key: bytes) -> Device:
     owner = pairing_code.owner
-    device = Device.objects.create_paired(
+    return Device.objects.create_paired(
         owner=owner, name=pairing_code.device_name or default_device_name(owner), public_key=public_key
     )
+
+
+def pair_device(pairing_code: PairingCode, public_key: bytes, now: datetime) -> Device:
+    if pairing_code.target_device is not None:
+        device = replace_device_key(pairing_code.target_device, public_key)
+    else:
+        device = create_owner_device(pairing_code, public_key)
     pairing_code.used_at = now
     pairing_code.save(update_fields=["used_at"])
     return device

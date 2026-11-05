@@ -4,6 +4,8 @@ from django.conf import settings
 from django.db import models, transaction
 from django.utils import timezone
 
+from devices.snapshot_files import delete_scene_snapshot
+
 
 def generate_device_id() -> str:
     return f"dev_{secrets.token_hex(8)}"
@@ -60,8 +62,18 @@ class Device(models.Model):
         self.save(update_fields=["status"])
 
     @transaction.atomic
+    def replace_key(self, new_public_key: bytes) -> None:
+        self.revoke_key(RevokedDeviceKey.Reason.REPLACED)
+        self.public_key = new_public_key
+        self.status = self.Status.ACTIVE
+        self.paired_at = timezone.now()
+        self.save(update_fields=["public_key", "status", "paired_at"])
+        self.counting_points.update(needs_check=True)
+
+    @transaction.atomic
     def delete_with_all_data(self) -> None:
         self.revoke_key(RevokedDeviceKey.Reason.DELETED)
+        delete_scene_snapshot(self.id)
         self.delete()
 
 

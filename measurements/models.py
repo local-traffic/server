@@ -1,9 +1,10 @@
 from django.db import models
 
+from api.append_only import AppendOnlyModel
 from devices.models import Device, Zone
 
 
-class CountBucket(models.Model):
+class CountBucket(AppendOnlyModel):
     device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="count_buckets")
     zone = models.ForeignKey(Zone, on_delete=models.CASCADE, related_name="count_buckets")
     zone_name = models.CharField(max_length=100)
