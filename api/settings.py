@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "api",
     "devices",
     "reporting",
+    "measurements",
 ]
 
 MIDDLEWARE = [

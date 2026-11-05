@@ -38,3 +38,18 @@ def build_zone_set_body(device_id: str, zones: list[dict], active_from: str, fra
 def post_zone_set(client, device, device_key, zones: list[dict], active_from: str, frame: dict = DEFAULT_FRAME):
     zone_set_body = build_zone_set_body(device.id, zones, active_from, frame)
     return post_signed_json(client, "zones", zone_set_body, device_key, device.id)
+
+
+def count_bucket(zone_name: str, zone_set_hash: str, start: str, counts=None, observed_s: int = 300) -> dict:
+    return {
+        "zone_name": zone_name,
+        "zone_set_hash": zone_set_hash,
+        "start": start,
+        "duration_s": 300,
+        "observed_s": observed_s,
+        "counts": {"in": {"car": 3}} if counts is None else counts,
+    }
+
+
+def post_buckets(client, device, device_key, buckets: list[dict]):
+    return post_signed_json(client, "buckets", build_envelope(device.id, buckets=buckets), device_key, device.id)
