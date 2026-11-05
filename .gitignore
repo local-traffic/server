@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.ruff_cache/
+.pytest_cache/
+.coverage
+media/
+staticfiles/
+test_results/
+frontend/node_modules/
+frontend/dist/
+.claude/

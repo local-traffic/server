@@ -1,0 +1,20 @@
+# Decisions
+
+Each entry: what was decided, why, and what was rejected. New decisions are appended; a reversed decision gets a
+new entry that names the old one.
+
+| # | decision | why | rejected |
+|---|---|---|---|
+| D1 | Separate repo, deployed on its own schedule | edge and server versions drift; the contract handles it | server inside the edge repo |
+| D2 | Django + Django Ninja + django-allauth | admin screen for the operator's manual verification and OAuth / account deletion come ready-made; Ninja gives typed, versioned endpoints; same language as the edge | FastAPI (auth and admin to build), self-hosted Supabase (~10 containers, signature checks awkward in edge functions) |
+| D3 | PostgreSQL, no TimescaleDB, no PostGIS | ~6 M bucket rows/year is small; TimescaleDB's useful features are under the non-permissive Timescale License; point-in-polygon over a few hundred points runs in Python | SQLite (less room to grow), QuestDB / InfluxDB (second database for little gain) |
+| D4 | MapLibre GL JS + OpenFreeMap tiles | vector maps, free without a key, handles traffic-flow lines later | Leaflet (slow for animated lines), OpenLayers (steeper), Mapy.cz (key and limits; maybe later as a second style) |
+| D5 | Website is static files talking JSON to the API; only the API touches the database | presentation can be rebuilt or moved without touching data | server-rendered pages |
+| D6 | Devices sign requests with their own Ed25519 key; the server stores raw signed bodies | outsiders can't report; stored data can be re-verified; no shared secrets | API tokens (can't re-verify, stealable from logs), DB credentials on devices (the edge's old `PostgresHandler` model) |
+| D7 | 5-minute buckets, aligned to the clock, never corrected | public data is counts only (GDPR), aligned buckets line up across cameras; late events are an accepted loss | per-vehicle events (privacy, volume), revisable buckets (complexity) |
+| D8 | Devices know zones by name only; no rename detection; the owner merges | simplest reliable rule; any guess (rename vs. new zone) can be wrong, a merge by the owner can't | zone UUIDs on the device (not stable today, lost with the zone file anyway), automatic rename matching |
+| D9 | Badge by manual operator review | ~20 devices; representativeness through a visible trust level | automatic trust scoring (later, as plausibility checks) |
+| D10 | Only the latest snapshot is stored, owner and operator only | GDPR: street images are personal data; one image is enough to check the camera | snapshot history |
+| D11 | Private devices report too | switching to public shows the full history | reporting only when public |
+| D12 | Podman for Postgres (and the Django image) locally, Quadlet on the VPS | Podman is installed, no compose tool needed for two containers | system Postgres, Docker |
+| D13 | Pairing by one-time code pasted into the device | no typing of server URLs or keys; the link carries the server | device shows a code to type on the website |

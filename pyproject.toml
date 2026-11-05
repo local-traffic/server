@@ -1,0 +1,36 @@
+[project]
+name = "localtraffic-server"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "django>=5.2,<6",
+    "django-ninja>=1.4",
+    "dj-database-url>=2.3",
+    "psycopg[binary]>=3.2",
+    "python-dotenv>=1.2.4",
+    "gunicorn>=26.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-django>=4.11",
+    "ruff>=0.12",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "api.settings"
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["spec(rule_id): the docs/ rule this test proves"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
