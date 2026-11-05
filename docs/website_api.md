@@ -13,15 +13,15 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 | `GET devices/{id}` | public if device public, else owner / staff | name, badge, last report, its counting points (public ones for visitors) |
 | `GET counting_points/{id}/counts?from&to&step` | as the device | buckets of all its zones summed to `step` (`5m`, `1h`, `1d`) per direction and class, with `observed_s` per step and change markers (ZoneChange) in range |
 | `GET views/{slug}` | public | local view: title, area, public counting points inside the area |
-| `GET me` | signed in | user id, display name, linked providers |
-| `DELETE me` | signed in | delete the account (DATA-DEL-2) |
-| `GET me/devices` | owner | own devices with status, badge, is_public, last report, software version, notice |
-| `PATCH me/devices/{id}` | owner | `name`, `is_public` |
-| `DELETE me/devices/{id}` | owner | delete with all data (PAIR-DEL-1) |
-| `POST me/pairing_codes` | owner | `{device_name?}` or `{target_device}` → `{code, link, expires_at}` |
-| `GET me/devices/{id}/snapshot` | owner, staff | latest snapshot JPEG; `404` if none |
-| `GET me/devices/{id}/zones` | owner, staff | current zone set with its activation time |
-| `GET me/devices/{id}/counting_points` | owner, staff | all counting points incl. unplaced, ended, needs_check |
+| `GET me` | signed in | **WEB-ME-1** `{id, display_name, providers}`; display name as `owner_name` in PAIR-REQ-6 |
+| `DELETE me` | signed in | **WEB-ME-2** delete the account (DATA-DEL-2), sign out, `204` |
+| `GET me/devices` | owner | **WEB-DEV-1** `{devices: [{id, name, status, badge, is_public, last_report_at, software_version}]}`, own devices only (staff: all) |
+| `PATCH me/devices/{id}` | owner | **WEB-DEV-2** `name` (1–100 characters), `is_public`; answers the device |
+| `DELETE me/devices/{id}` | owner | **WEB-DEV-3** delete with all data (PAIR-DEL-1), `204` |
+| `POST me/pairing_codes` | owner | **WEB-PAIR-1** `{device_name?}` or `{target_device}` (own device) → `201 {code, link, expires_in_s}`, link `PUBLIC_BASE_URL/pair/<code>` |
+| `GET me/devices/{id}/snapshot` | owner, staff | latest snapshot JPEG, `Cache-Control: private, no-store`; `404` if none |
+| `GET me/devices/{id}/zones` | owner, staff | **WEB-DEV-4** current zone set: `{zone_set_hash, active_from, frame, zones}`; `404` if none |
+| `GET me/devices/{id}/counting_points` | owner, staff | **WEB-DEV-5** all counting points incl. unplaced and ended: `{id, name, zone_type, lat, lon, in_bearing_deg, in_label, out_label, needs_check, ended_at, zones: [{id, name, active_from, ended_at}]}` |
 | `PUT me/counting_points/{id}/placement` | owner, staff | ZONE-PLC-1 |
 | `POST me/counting_points/{id}/flip` | owner, staff | ZONE-PLC-2 |
 | `GET me/counting_points/{id}/merge_candidates` | owner, staff | ZONE-MRG-3 |
@@ -32,6 +32,7 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 - **WEB-AUTH-1** A device's data is visible to a visitor only if the device is public and not blocked; otherwise
   the endpoint answers `404 not_found` (not `403`, so private devices can't be discovered).
 - **WEB-AUTH-2** `me/...` endpoints on another owner's object answer `404 not_found`, unless the user is staff.
+- **WEB-AUTH-3** Session-authenticated writes without a valid CSRF token are refused with `403`.
 - **WEB-CACHE-1** Public `GET` endpoints are cached 60 s per URL.
 - **WEB-CNT-1** Summing to steps: windows without a bucket count as not observed; a step's `observed_s` is the
   sum over its windows. The website shows a step with `observed_s` below half the step as a gap.
