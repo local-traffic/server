@@ -9,9 +9,9 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 |---|---|---|
 | `GET health` | anyone | **WEB-HEALTH-1** `200 {"status": "ok"}`, no database access |
 | `GET map/counting_points` | public | public counting points (ZONE-VIS-1): id, name, lat, lon, in_bearing_deg, labels, zone type, device id, badge, last report |
-| `GET map/sparklines` | public | per public counting point the last 2 h in 5-minute steps: `{point_id: [{start, in, out, observed_s}]}` |
-| `GET devices/{id}` | public if device public, else owner / staff | name, badge, last report, its counting points (public ones for visitors) |
-| `GET counting_points/{id}/counts?from&to&step` | as the device | buckets of all its zones summed to `step` (`5m`, `1h`, `1d`) per direction and class, with `observed_s` per step and change markers (ZoneChange) in range |
+| `GET map/sparklines` | public | **WEB-SPARK-1** per public counting point the 24 five-minute windows before now (rounded down): `{sparklines: {point_id: [{start, totals: {in: n, out: n}, observed_s}]}}`; totals are summed over classes, keys as in the buckets |
+| `GET devices/{id}` | public if device public, else owner / staff | **WEB-PUB-1** `{id, name, badge, last_report_at, counting_points}`; visitors get only public counting points (ZONE-VIS-1), owner and staff all |
+| `GET counting_points/{id}/counts?from&to&step` | public if the point is public, else owner / staff | `{step_s, steps: [{start, counts, observed_s}], changes: [{at, kind}]}`, see WEB-CNT-* |
 | `GET views/{slug}` | public | local view: title, area, public counting points inside the area |
 | `GET me` | signed in | **WEB-ME-1** `{id, display_name, providers}`; display name as `owner_name` in PAIR-REQ-6 |
 | `DELETE me` | signed in | **WEB-ME-2** delete the account (DATA-DEL-2), sign out, `204` |
@@ -33,9 +33,15 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
   the endpoint answers `404 not_found` (not `403`, so private devices can't be discovered).
 - **WEB-AUTH-2** `me/...` endpoints on another owner's object answer `404 not_found`, unless the user is staff.
 - **WEB-AUTH-3** Session-authenticated writes without a valid CSRF token are refused with `403`.
-- **WEB-CACHE-1** Public `GET` endpoints are cached 60 s per URL.
-- **WEB-CNT-1** Summing to steps: windows without a bucket count as not observed; a step's `observed_s` is the
-  sum over its windows. The website shows a step with `observed_s` below half the step as a gap.
+- **WEB-CACHE-1** `map/*` and `views/*` answers are cached 60 s per URL (they don't depend on who asks).
+- **WEB-CNT-1** Summing to steps: every step in `[from, to)` is listed; windows without a bucket count as not
+  observed; a step's `observed_s` is the sum over its windows, `counts` the sum per key and class. The website shows
+  a step with `observed_s` below half the step as a gap.
+- **WEB-CNT-2** `5m` and `1h` steps are aligned in UTC; `1d` steps start at midnight Europe/Prague (23:00 or 22:00
+  UTC), so daily totals are local days.
+- **WEB-CNT-3** `from` and `to` are UTC with `Z`, `to` after `from`, `step` one of `5m`, `1h`, `1d`, at most 2500
+  steps; otherwise `422 invalid_field`.
+- **WEB-CNT-4** `changes` lists the `ZoneChange` rows of the point's zones whose activation lies in `[from, to)`.
 - **WEB-VIEW-1** Creating a local view requires owning at least one device; `403 forbidden` otherwise. Slug rules
   DATA-SLUG-1; taken slug → `409 slug_taken`.
 - **WEB-VIEW-2** A local view lists the public counting points whose position is inside its area (point in
