@@ -26,8 +26,9 @@ wrong or incomplete, change the doc first, then the test, then the code, in the 
   mocking of verification.
 - Time: rules depending on "now" take the clock from `django.utils.timezone.now`, frozen in tests with
   `time-machine`.
-- `tests/contract/*.json`: one example request body per report endpoint, used by server tests; the edge copies them
-  for its own tests, so both sides agree on the wire format.
+- **DEV-CONTRACT-1** `tests/contract/*.json`: one example request body per report endpoint (`pair`, `zones`,
+  `buckets`); a server test posts them in that order and all are accepted. The edge copies them into its own tests,
+  so both sides agree on the wire format.
 
 ## Checks
 ```bash

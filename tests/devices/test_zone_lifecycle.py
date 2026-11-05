@@ -18,6 +18,7 @@ def change_kinds_of(zone_name: str) -> list[str]:
 
 
 @pytest.mark.spec("ZONE-NEW-1")
+@pytest.mark.spec("RPT-ZON-4")
 def test_first_zone_set_creates_a_zone_and_an_unplaced_counting_point_per_name(client, paired_device, device_key):
     activate_zone_sets(client, paired_device, device_key, [line_zone("Main"), polygon_zone("Area")])
 

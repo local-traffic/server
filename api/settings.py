@@ -111,3 +111,6 @@ SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+
+# RPT-VER-1: report format majors still accepted but deprecated, e.g. {"report/1"} once v2 ships
+DEPRECATED_REPORT_FORMATS: set[str] = set()

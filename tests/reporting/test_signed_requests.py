@@ -220,3 +220,21 @@ def test_request_with_bad_signature_is_not_logged(client, paired_device):
     post_unpair(client, paired_device, SimulatedDeviceKey())
 
     assert not ReportRequest.objects.exists()
+
+
+@pytest.mark.spec("RPT-VER-1")
+def test_deprecated_format_is_answered_with_a_notice(client, paired_device, device_key, settings):
+    settings.DEPRECATED_REPORT_FORMATS = {"report/1"}
+
+    unpair_response = post_unpair(client, paired_device, device_key)
+
+    assert unpair_response.json()["notice"] == "format_deprecated"
+    assert unpair_response["Deprecation"] == "true"
+
+
+@pytest.mark.spec("RPT-VER-1")
+def test_current_format_has_no_notice(client, paired_device, device_key):
+    unpair_response = post_unpair(client, paired_device, device_key)
+
+    assert unpair_response.json()["notice"] is None
+    assert "Deprecation" not in unpair_response

@@ -4,6 +4,7 @@ from datetime import datetime
 from functools import wraps
 from typing import NamedTuple, Protocol
 
+from django.conf import settings
 from django.db import transaction
 from django.http import HttpRequest, JsonResponse
 from django.utils import timezone
@@ -102,12 +103,23 @@ def record_accepted_report(device: Device, envelope: LoggedReportFields, receive
     device.save(update_fields=["last_report_at", "software_version"])
 
 
-def build_report_answer(device: Device, received_at: datetime, endpoint_answer: dict) -> dict:
+def is_format_deprecated(report_format: str) -> bool:
+    return report_format.split(".")[0] in settings.DEPRECATED_REPORT_FORMATS
+
+
+def build_report_answer(device: Device, received_at: datetime, report_format: str, endpoint_answer: dict) -> dict:
     return {
         "server_time": format_utc_timestamp(received_at),
         "device_status": device.status,
-        "notice": None,
+        "notice": "format_deprecated" if is_format_deprecated(report_format) else None,
     } | endpoint_answer
+
+
+def answer_accepted_report(answer_body: dict) -> JsonResponse:
+    accepted_response = JsonResponse(answer_body)
+    if answer_body["notice"] == "format_deprecated":
+        accepted_response["Deprecation"] = "true"
+    return accepted_response
 
 
 def lock_device_reports(device: Device) -> None:
@@ -142,7 +154,7 @@ def process_signed_report(
     except ReportRejection as rejection:
         store_report_request(device, endpoint_name, signed_body, received_at, envelope, rejection.http_status)
         return rejection.as_response()
-    return JsonResponse(build_report_answer(device, received_at, endpoint_answer))
+    return answer_accepted_report(build_report_answer(device, received_at, envelope.format, endpoint_answer))
 
 
 def signed_json_endpoint(endpoint_name: str):
