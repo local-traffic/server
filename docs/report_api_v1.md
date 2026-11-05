@@ -75,7 +75,7 @@ Sent at device start and whenever zones change, always before buckets that refer
 - `geometry`: points normalized to the frame, `0 ≤ x, y ≤ 1`. Line: exactly 2 points; polygon: 3 or more.
 - `trigger_classes`: list of class names counted, or `null` for all.
 - **RPT-ZON-1** Zone names are non-empty, at most 100 characters, unique within the set; `type` is `line` or
-  `polygon`; geometry as above. Violations → `400 invalid_field`.
+  `polygon`; geometry as above, at most 100 points per zone and 100 zones per set. Violations → `400 invalid_field`.
 - **RPT-ZON-2** First time a hash is seen for the device: store the zone set. Same hash again with the same content
   and a new `active_from`: store another activation (going back to an earlier set, A → B → A). Same hash and same
   `active_from` again: duplicate, `200` and nothing changes. Same hash with different content → `409

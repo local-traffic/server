@@ -91,3 +91,53 @@ class PairingCode(models.Model):
 class PairAttempt(models.Model):
     client_address = models.GenericIPAddressField()
     attempted_at = models.DateTimeField(db_index=True)
+
+
+class CountingPoint(models.Model):
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="counting_points")
+    name = models.CharField(max_length=100)
+    lat = models.FloatField(null=True)
+    lon = models.FloatField(null=True)
+    in_bearing_deg = models.FloatField(null=True)
+    in_label = models.CharField(max_length=60, blank=True)
+    out_label = models.CharField(max_length=60, blank=True)
+    needs_check = models.BooleanField(default=False)
+    ended_at = models.DateTimeField(null=True)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Zone(models.Model):
+    class Type(models.TextChoices):
+        LINE = "line"
+        POLYGON = "polygon"
+
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="zones")
+    counting_point = models.ForeignKey(CountingPoint, on_delete=models.CASCADE, related_name="zones")
+    name = models.CharField(max_length=100)
+    type = models.CharField(max_length=10, choices=Type.choices)
+    active_from = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["device", "name"])]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ZoneChange(models.Model):
+    class Kind(models.TextChoices):
+        MOVED = "moved"
+        MOVED_A_LOT = "moved_a_lot"
+        FLIPPED = "flipped"
+        CLASSES = "classes"
+        FRAME = "frame"
+
+    zone = models.ForeignKey(Zone, on_delete=models.CASCADE, related_name="changes")
+    zone_set_activation = models.ForeignKey(
+        "reporting.ZoneSetActivation", on_delete=models.CASCADE, related_name="zone_changes"
+    )
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    detail = models.JSONField()

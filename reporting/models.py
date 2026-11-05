@@ -14,3 +14,24 @@ class ReportRequest(models.Model):
     report_format = models.CharField(max_length=20, blank=True)
     software_version = models.CharField(max_length=40, blank=True)
     response_status = models.PositiveSmallIntegerField()
+
+
+class ZoneSet(models.Model):
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="zone_sets")
+    zone_set_hash = models.CharField(max_length=80)
+    frame = models.JSONField()
+    zones = models.JSONField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["device", "zone_set_hash"], name="unique_zone_set_per_device")]
+
+
+class ZoneSetActivation(models.Model):
+    zone_set = models.ForeignKey(ZoneSet, on_delete=models.CASCADE, related_name="activations")
+    active_from = models.DateTimeField()
+    received_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["zone_set", "active_from"], name="unique_activation_per_zone_set")
+        ]

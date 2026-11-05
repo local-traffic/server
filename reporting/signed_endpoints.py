@@ -93,6 +93,11 @@ def build_report_answer(device: Device, received_at: datetime, endpoint_answer: 
     } | endpoint_answer
 
 
+def lock_device_reports(device: Device) -> None:
+    """Serializes concurrent reports of one device, so ordering checks see each other's writes."""
+    Device.objects.select_for_update().get(pk=device.pk)
+
+
 def parse_device_envelope(device: Device, body_bytes: bytes) -> tuple[dict, DeviceReportEnvelope]:
     report_body = parse_json_object(body_bytes)
     envelope = validate_report_body(DeviceReportEnvelope, report_body)
@@ -109,6 +114,7 @@ def process_signed_report(
     try:
         report_body, envelope = parse_device_envelope(device, signed_body.body_bytes)
         with transaction.atomic():
+            lock_device_reports(device)
             report_request = store_report_request(device, endpoint_name, signed_body, received_at, envelope, 200)
             endpoint_answer = process_report(device, report_body, report_request)
             record_accepted_report(device, envelope, received_at)
