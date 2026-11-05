@@ -114,3 +114,6 @@ CSRF_COOKIE_SECURE = not DEBUG
 
 # RPT-VER-1: report format majors still accepted but deprecated, e.g. {"report/1"} once v2 ships
 DEPRECATED_REPORT_FORMATS: set[str] = set()
+
+# WEB-FILES-1: built Vue site, served by Django in development and tests (Caddy on the VPS)
+WEBSITE_DIST_DIR = REPO_ROOT / "frontend" / "dist"

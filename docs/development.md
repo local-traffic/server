@@ -30,6 +30,16 @@ wrong or incomplete, change the doc first, then the test, then the code, in the 
   `buckets`); a server test posts them in that order and all are accepted. The edge copies them into its own tests,
   so both sides agree on the wire format.
 
+## Website
+`frontend/`: Vue 3, PrimeVue (Aura, amber primary, dark), MapLibre GL JS with OpenFreeMap tiles, Chart.js, fonts
+Space Grotesk / IBM Plex Sans bundled (no Google Fonts). `npm --prefix frontend ci`, then either
+`npm --prefix frontend run dev` (Vite on :3000, proxies to Django on :8000) or `npm --prefix frontend run build`
+(Django serves `frontend/dist` on :8000, WEB-FILES-1).
+
+Website tests are Playwright tests in `tests/ui/` (marker `ui`, `scripts/check.sh --ui`): pytest-django's live
+server, the built site, map tiles answered offline with an empty style, cache cleared per test. They need a Chromium:
+Playwright's own (`uv run playwright install chromium`) or a system one via `CHROMIUM_EXECUTABLE`.
+
 ## Checks
 ```bash
 scripts/check.sh      # ruff check, ruff format --check, pytest, spec coverage report; exit 0 = CHECK PASSED
@@ -47,7 +57,8 @@ scripts/check.sh      # ruff check, ruff format --check, pytest, spec coverage r
 | 7 | public API: map, counts, sparklines (WEB-CNT-1, WEB-CACHE-1, ZONE-RES-2) | public data |
 | 8 | local views (WEB-VIEW-*) | |
 | 9 | Django admin for the operator | verification |
-| 10 | website (Vue): pages from website_api.md, tested with Playwright | |
+| 10 | website (Vue): front page WEB-HOME-*, WEB-SESSION-1, WEB-FILES-1, tested with Playwright | map and camera statistics |
+| 11 | website: owner pages (`/me`, pairing, placement, merge), device page, local views | |
 
 ## Conventions
 Python 3.13, `uv`, ruff (line length 120). Naming rules in `CLAUDE.md`: domain-specific names, no generic

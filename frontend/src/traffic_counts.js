@@ -1,0 +1,68 @@
+const HOUR_MS = 3600 * 1000
+const DAY_MS = 24 * HOUR_MS
+
+export const COUNT_PERIODS = {
+  Day: { step: '1h', spanMs: DAY_MS },
+  Week: { step: '1h', spanMs: 7 * DAY_MS },
+  Month: { step: '1d', spanMs: 30 * DAY_MS }
+}
+
+const DIRECTION_KEYS = { line: ['in', 'out'], polygon: ['zone_enter', 'zone_exit'] }
+const DEFAULT_DIRECTION_NAMES = { in: 'in', out: 'out', zone_enter: 'entering', zone_exit: 'leaving' }
+
+export function countsRange(periodName, now = new Date()) {
+  const rangeEnd = new Date(Math.ceil(now.getTime() / HOUR_MS) * HOUR_MS)
+  const rangeStart = new Date(rangeEnd.getTime() - COUNT_PERIODS[periodName].spanMs)
+  return { from: rangeStart.toISOString(), to: rangeEnd.toISOString(), step: COUNT_PERIODS[periodName].step }
+}
+
+export function directionsOf(countingPoint) {
+  const [firstKey, secondKey] = DIRECTION_KEYS[countingPoint.zone_type] || DIRECTION_KEYS.line
+  return [
+    { key: firstKey, name: countingPoint.in_label || DEFAULT_DIRECTION_NAMES[firstKey], role: 'in' },
+    { key: secondKey, name: countingPoint.out_label || DEFAULT_DIRECTION_NAMES[secondKey], role: 'out' }
+  ]
+}
+
+const sumValues = (classCounts = {}) => Object.values(classCounts).reduce((total, vehicleCount) => total + vehicleCount, 0)
+
+export function isStepCounted(step, stepSeconds) {
+  return step.observed_s >= stepSeconds / 2
+}
+
+export function directionTotals(steps, directionKey) {
+  return steps.reduce((total, step) => total + sumValues(step.counts[directionKey]), 0)
+}
+
+export function classTotals(steps, directions) {
+  const totalsByClass = {}
+  for (const step of steps) {
+    for (const direction of directions) {
+      for (const [className, vehicleCount] of Object.entries(step.counts[direction.key] || {})) {
+        totalsByClass[className] ??= Object.fromEntries(directions.map((each) => [each.key, 0]))
+        totalsByClass[className][direction.key] += vehicleCount
+      }
+    }
+  }
+  return Object.entries(totalsByClass)
+    .map(([className, countsByDirection]) => ({ className, countsByDirection, total: sumValues(countsByDirection) }))
+    .sort((first, second) => second.total - first.total)
+}
+
+export function observedShare(steps, stepSeconds) {
+  const observedSeconds = steps.reduce((total, step) => total + step.observed_s, 0)
+  return steps.length ? observedSeconds / (steps.length * stepSeconds) : 0
+}
+
+const PRAGUE_TIME_ZONE = 'Europe/Prague'
+
+export function formatStepLabel(stepStart, stepName) {
+  const labelOptions = stepName === '1d'
+    ? { day: 'numeric', month: 'numeric', timeZone: PRAGUE_TIME_ZONE }
+    : { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: PRAGUE_TIME_ZONE }
+  return new Intl.DateTimeFormat('en-GB', labelOptions).format(new Date(stepStart))
+}
+
+export function chartSeries(steps, stepSeconds, directionKey) {
+  return steps.map((step) => (isStepCounted(step, stepSeconds) ? sumValues(step.counts[directionKey]) : null))
+}

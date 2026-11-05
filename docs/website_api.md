@@ -7,6 +7,7 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 
 | endpoint | who | returns / does |
 |---|---|---|
+| `GET session` | anyone | **WEB-SESSION-1** `{is_signed_in, display_name}`; sets the `csrftoken` cookie the website sends back on writes and sign-in |
 | `GET health` | anyone | **WEB-HEALTH-1** `200 {"status": "ok"}`, no database access |
 | `GET map/counting_points` | public | public counting points (ZONE-VIS-1): id, name, lat, lon, in_bearing_deg, labels, zone type, device id, badge, last report |
 | `GET map/sparklines` | public | **WEB-SPARK-1** per public counting point the 24 five-minute windows before now (rounded down): `{sparklines: {point_id: [{start, totals: {in: n, out: n}, observed_s}]}}`; totals are summed over classes, keys as in the buckets |
@@ -50,6 +51,39 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
   `[lon, lat]` positions in range; otherwise `422 invalid_field`.
 
 ## Pages
+- **WEB-FILES-1** Every path that is not `/api/`, `/admin/`, `/accounts/`, `/_allauth/`, `/media/` or `/static/` is
+  the website: existing files of the build (`frontend/dist`, e.g. `/assets/…`) are served as they are, every other
+  path gets `index.html` (client-side routing). Paths escaping the build directory are refused. On the VPS Caddy does
+  the same; Django serves them for development and tests.
+
+### Front page `/`
+```
+┌ localtraffic.live   Map ─────────────────────────── Sign in ▾ ┐   top bar
+│                                                               │
+│                map (Czech Republic, OpenFreeMap dark)         │   cameras as in/out arrows
+│                        ⇄        ⇅                             │
+├───────────────────────────────────────────────────────────────┤   appears when a camera is selected
+│ Kodaňská  [verified]  98 % counted        [Day|Week|Month]  ✕ │
+│ 1264 towards centre    ▁▃█▅▂ ▁▃█▆▂  (in teal, out coral bars) │
+│  930 towards Vršovice  gaps shaded                            │
+└───────────────────────────────────────────────────────────────┘
+```
+- **WEB-HOME-1** Top bar: brand `localtraffic.live`, link Map, *Sign in* opening the choice *Continue with Google* /
+  *Continue with GitHub* (a form `POST` to allauth's `/_allauth/browser/v1/auth/provider/redirect` with `provider`,
+  `process=login`, `callback_url`, CSRF token). Signed in: the display name and *Sign out* (`DELETE
+  /_allauth/browser/v1/auth/session`).
+- **WEB-HOME-2** The map starts on the Czech Republic (center 49.82 N 15.47 E, zoom 6.4) and keeps its position in the
+  URL hash (`#zoom/lat/lon`). Each public counting point (`map/counting_points`) is an arrow rotated to
+  `in_bearing_deg`: teal head = in, coral tail = out; amber ring = *verified*, dashed red = *flagged*; its label tells
+  name, badge and vehicles in the last 2 h (`map/sparklines`).
+- **WEB-HOME-3** Clicking a camera sets `?point=<id>` (shareable; opening such a link selects it) and opens the
+  camera panel below the map: name, badge, share of time counted, totals per direction with the direction labels,
+  totals per class, and a bar chart per direction. Periods: *Day* (last 24 h, `1h` steps), *Week* (7 days, `1h`),
+  *Month* (30 days, `1d`). Steps counted less than half the time are not drawn and shaded as gaps. The map flies to
+  the camera; *Close* removes `?point`.
+- **WEB-HOME-4** Without public cameras the map says so.
+
+### Other pages
 | route | content |
 |---|---|
 | `/` | map, public counting points as arrow pairs on the road, sparkline popup per point |

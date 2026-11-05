@@ -15,6 +15,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "playwright==1.64.1",
     "pytest>=8.3",
     "pytest-django>=4.11",
     "ruff>=0.12",
@@ -28,8 +29,11 @@ package = false
 DJANGO_SETTINGS_MODULE = "api.settings"
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["spec(rule_id): the docs/ rule this test proves"]
-addopts = "-q --strict-markers"
+markers = [
+    "spec(rule_id): the docs/ rule this test proves",
+    "ui: Playwright tests of the built website (scripts/check.sh --ui)",
+]
+addopts = "-q --strict-markers -m 'not ui'"
 
 [tool.ruff]
 line-length = 120

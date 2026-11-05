@@ -1,0 +1,29 @@
+{
+  "name": "localtraffic-website",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans": "^5.2.6",
+    "@fontsource/space-grotesk": "^5.2.8",
+    "@primeuix/themes": "^2.0.2",
+    "chart.js": "^4.5.1",
+    "maplibre-gl": "^5.23.0",
+    "primeicons": "^7.0.0",
+    "primevue": "^4.5.4",
+    "vue": "^3.5.24",
+    "vue-chartjs": "^5.3.3",
+    "vue-router": "^4.6.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-vue": "^10.6.2",
+    "vite": "^7.2.4"
+  }
+}

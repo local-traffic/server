@@ -1,0 +1,33 @@
+:root {
+  --asphalt: #14171b;
+  --asphalt-raised: #1d2228;
+  --asphalt-line: #2c333b;
+  --lane-white: #ecebe4;
+  --lane-muted: #9aa1a8;
+  --signal-amber: #f5b700;
+  --direction-in: #2bc4b0;
+  --direction-out: #ff7350;
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'IBM Plex Sans', sans-serif;
+  --top-bar-height: 3.5rem;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app {
+  margin: 0;
+  height: 100%;
+  background: var(--asphalt);
+  color: var(--lane-white);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; margin: 0; }
+
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--asphalt-raised);
+  color: var(--lane-muted);
+  font-family: var(--font-body);
+}
+.maplibregl-ctrl-attrib a { color: var(--lane-muted); }
+.maplibregl-ctrl-attrib-button { filter: invert(1); }
