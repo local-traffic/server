@@ -21,6 +21,16 @@ export async function signOut() {
   })
 }
 
+const SIGN_IN_ERROR_PARAMS = ['error', 'error_process']
+
+// a relative path: allauth only returns to this site, and sign-in errors of earlier attempts are dropped
+function returnPathAfterSignIn() {
+  const currentParams = new URLSearchParams(window.location.search)
+  SIGN_IN_ERROR_PARAMS.forEach((errorParam) => currentParams.delete(errorParam))
+  const returnPath = window.location.pathname === '/login' ? '/' : window.location.pathname
+  return currentParams.size ? `${returnPath}?${currentParams}` : returnPath
+}
+
 export function signInWith(provider) {
   const providerForm = document.createElement('form')
   providerForm.method = 'POST'
@@ -28,7 +38,7 @@ export function signInWith(provider) {
   const formFields = {
     provider,
     process: 'login',
-    callback_url: `${window.location.origin}/`,
+    callback_url: returnPathAfterSignIn(),
     csrfmiddlewaretoken: readCsrfToken()
   }
   for (const [fieldName, fieldValue] of Object.entries(formFields)) {

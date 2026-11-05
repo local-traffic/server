@@ -7,7 +7,7 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 
 | endpoint | who | returns / does |
 |---|---|---|
-| `GET session` | anyone | **WEB-SESSION-1** `{is_signed_in, display_name}`; sets the `csrftoken` cookie the website sends back on writes and sign-in |
+| `GET session` | anyone | **WEB-SESSION-1** `{is_signed_in, display_name, providers}` (`providers`: sign-in providers with credentials, WEB-SIGNIN-6); sets the `csrftoken` cookie the website sends back on writes and sign-in |
 | `GET health` | anyone | **WEB-HEALTH-1** `200 {"status": "ok"}`, no database access |
 | `GET map/counting_points` | public | public counting points (ZONE-VIS-1): id, name, lat, lon, in_bearing_deg, labels, zone type, device id, badge, last report |
 | `GET map/sparklines` | public | **WEB-SPARK-1** per public counting point the 24 five-minute windows before now (rounded down): `{sparklines: {point_id: [{start, totals: {in: n, out: n}, observed_s}]}}`; totals are summed over classes, keys as in the buckets |
@@ -82,6 +82,23 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
   *Month* (30 days, `1d`). Steps counted less than half the time are not drawn and shaded as gaps. The map flies to
   the camera; *Close* removes `?point`.
 - **WEB-HOME-4** Without public cameras the map says so.
+
+### Sign-in (django-allauth headless, Google and GitHub)
+- **WEB-SIGNIN-1** *Continue with …* posts to `/_allauth/browser/v1/auth/provider/redirect`; the provider sends the
+  user back to `/accounts/<provider>/login/callback/`, which creates the account on first use (first and last name
+  from the provider; GitHub: the name split at the first space, else the GitHub login), signs in and returns to the
+  page the user started from (`callback_url`, a relative path).
+- **WEB-SIGNIN-2** No signup step: an account without any email address (GitHub hides it) is created directly with a
+  generated username.
+- **WEB-SIGNIN-3** Signing in again with the same provider account uses the same user. A provider account whose
+  email is verified by the provider and already belongs to a user signs into that user (Google and GitHub of one
+  person = one account); unverified emails never connect accounts.
+- **WEB-SIGNIN-4** A cancelled sign-in returns to the page with `?error=cancelled&error_process=login`, other failures
+  go to `/login?error=…&error_process=login`; the website shows "Sign-in was cancelled." / "Sign-in failed, please
+  try again." until dismissed, which removes the error parameters.
+- **WEB-SIGNIN-5** `callback_url` pointing to another site is refused (redirect to `/login` with an error).
+- **WEB-SIGNIN-6** Only providers with a client id in the environment are offered and can be started; without any,
+  the sign-in menu says sign-in is not set up.
 
 ### Other pages
 | route | content |

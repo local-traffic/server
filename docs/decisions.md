@@ -19,4 +19,5 @@ new entry that names the old one.
 | D12 | Podman for Postgres (and the Django image) locally, Quadlet on the VPS | Podman is installed, no compose tool needed for two containers | system Postgres, Docker |
 | D13 | Pairing by one-time code pasted into the device | no typing of server URLs or keys; the link carries the server | device shows a code to type on the website |
 | D14 | Own ray casting for local view areas (replaces the shapely part of D3) | one function, no dependency | shapely |
+| D16 | Accounts are linked by provider-verified email (allauth email authentication, auto connect) | Google and GitHub of one person become one account without a signup form, which a headless site can't show | separate accounts per provider; asking the user to confirm the link |
 | D15 | Report endpoints are plain Django views, the website API is Django Ninja | signatures need the raw body bytes and a fixed error format; the website API profits from schemas | Ninja for both |

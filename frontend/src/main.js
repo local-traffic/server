@@ -24,7 +24,10 @@ const SignalAmberPreset = definePreset(Aura, {
 
 const router = createRouter({
   history: createWebHistory(),
-  routes: [{ path: '/', component: FrontPage }]
+  routes: [
+    { path: '/', component: FrontPage },
+    { path: '/login', component: FrontPage }
+  ]
 })
 
 document.documentElement.classList.add('app-dark')

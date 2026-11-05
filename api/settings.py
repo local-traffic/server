@@ -86,9 +86,15 @@ SOCIALACCOUNT_ONLY = True
 ACCOUNT_EMAIL_VERIFICATION = "none"
 SOCIALACCOUNT_STORE_TOKENS = False
 HEADLESS_ONLY = True
-HEADLESS_FRONTEND_URLS = {
-    "socialaccount_login_error": f"{PUBLIC_BASE_URL}/login?error=1",
-}
+HEADLESS_FRONTEND_URLS = {"socialaccount_login_error": "/login"}
+SOCIALACCOUNT_ADAPTER = "accounts.provider_apps.ConfiguredProvidersAdapter"
+SOCIALACCOUNT_AUTO_SIGNUP = True
+ACCOUNT_SIGNUP_FIELDS = ["username*", "email"]
+# a verified email that already belongs to an account signs into that account (Google and GitHub = one person)
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+# GitHub often hides the email on the profile; ask its email list (scope user:email) for the verified address
+SOCIALACCOUNT_QUERY_EMAIL = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 SOCIALACCOUNT_PROVIDERS = {
     "google": {
         "APP": {
@@ -102,7 +108,7 @@ SOCIALACCOUNT_PROVIDERS = {
             "client_id": os.environ.get("GITHUB_CLIENT_ID", ""),
             "secret": os.environ.get("GITHUB_CLIENT_SECRET", ""),
         },
-        "SCOPE": ["read:user"],
+        "SCOPE": ["read:user", "user:email"],
     },
 }
 

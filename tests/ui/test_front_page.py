@@ -18,6 +18,14 @@ KODANSKA = {
 
 
 @pytest.fixture
+def sign_in_providers(settings):
+    settings.SOCIALACCOUNT_PROVIDERS = {
+        "github": {"APP": {"client_id": "github-client", "secret": "s"}},
+        "google": {"APP": {"client_id": "google-client", "secret": "s"}},
+    }
+
+
+@pytest.fixture
 def public_camera(client, paired_device, device_key, transactional_db):
     return report_public_camera(
         client, paired_device, device_key, "Kodaňská", KODANSKA, {"in": {"car": 3, "bicycle": 1}, "out": {"car": 2}}
@@ -39,7 +47,7 @@ def test_top_bar_has_the_brand_and_sign_in(website, transactional_db):
 
 
 @pytest.mark.spec("WEB-HOME-1")
-def test_sign_in_with_github_posts_to_allauth(website, transactional_db):
+def test_sign_in_with_github_posts_to_allauth(website, transactional_db, sign_in_providers):
     posted_forms = []
     website.route(
         "**/_allauth/browser/v1/auth/provider/redirect",
@@ -47,12 +55,14 @@ def test_sign_in_with_github_posts_to_allauth(website, transactional_db):
     )
     open_front_page(website)
 
+    website.goto(f"{website.base_url}/?point=7")
     website.get_by_role("button", name="Sign in").click()
     website.get_by_role("button", name="Continue with GitHub").click()
 
     expect(website.get_by_text("redirected")).to_be_visible()
     posted_fields = parse_qs(posted_forms[0])
     assert posted_fields["provider"] == ["github"]
+    assert posted_fields["callback_url"] == ["/?point=7"]
     assert posted_fields["process"] == ["login"]
     assert posted_fields["csrfmiddlewaretoken"][0]
 
@@ -130,3 +140,39 @@ def test_shared_link_opens_the_camera_and_close_hides_it(website, public_camera)
 
     expect(website.get_by_test_id("camera-panel")).to_be_hidden()
     expect(website).not_to_have_url(re.compile(r"point="))
+
+
+@pytest.mark.spec("WEB-SIGNIN-6")
+def test_sign_in_offers_only_configured_providers(website, transactional_db, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = {"github": {"APP": {"client_id": "github-client", "secret": "s"}}}
+    open_front_page(website)
+
+    website.get_by_role("button", name="Sign in").click()
+
+    expect(website.get_by_role("button", name="Continue with GitHub")).to_be_visible()
+    expect(website.get_by_role("button", name="Continue with Google")).to_have_count(0)
+
+
+@pytest.mark.spec("WEB-SIGNIN-6")
+def test_sign_in_without_configured_providers_says_so(website, transactional_db):
+    open_front_page(website)
+
+    website.get_by_role("button", name="Sign in").click()
+
+    expect(website.get_by_test_id("sign-in-unavailable")).to_be_visible()
+
+
+@pytest.mark.spec("WEB-SIGNIN-4")
+@pytest.mark.parametrize(
+    ("error_query", "expected_message"),
+    [("?error=cancelled&error_process=login", "cancelled"), ("login?error=unknown&error_process=login", "failed")],
+)
+def test_sign_in_errors_are_shown_and_can_be_dismissed(website, transactional_db, error_query, expected_message):
+    open_front_page(website, error_query)
+
+    sign_in_error = website.get_by_test_id("sign-in-error")
+    expect(sign_in_error).to_contain_text(expected_message)
+    sign_in_error.get_by_role("button").click()
+
+    expect(sign_in_error).to_be_hidden()
+    expect(website).not_to_have_url(re.compile(r"error="))
