@@ -61,7 +61,7 @@ Headers: `X-Signature` only (no `X-Device-Id`).
 | action | where | rule |
 |---|---|---|
 | **Delete device** | website, owner | **PAIR-DEL-1** device and all its data deleted (REQ-DATA-2); its id and public key go to `RevokedDeviceKey` so the device gets `403 device_revoked` |
-| **Unpair** | device page, signed `POST /api/report/v1/unpair` with only the envelope | **PAIR-UNP-1** key revoked, status `unpaired_by_device`, data kept; the owner sees it and decides whether to delete. Repeating the request → `403 device_revoked` |
+| **Unpair** | device page, signed `POST /api/report/v1/unpair` with only the envelope | **PAIR-UNP-1** key revoked, status `unpaired_by_device`, data kept; the owner sees it and decides whether to delete. `200 {"device_status": "unpaired_by_device", "server_time": "..."}`. Repeating the request → `403 device_revoked` |
 | **Block** | Django admin, operator | **PAIR-BLK-1** status `blocked`, key revoked, hidden from all public endpoints, data kept for inspection |
 | **Replace key** | website, owner | **PAIR-RPL-1** a pairing code naming an existing device; pairing with it puts the new public key on the same `device_id`, revokes the old key (`RevokedDeviceKey`), status back to `active`; history and badge stay, every counting point of the device gets `needs_check` |
 | **Move to another owner** | – | unpair on the device, pair with the new owner's code: a new device; the old owner keeps or deletes the old history |

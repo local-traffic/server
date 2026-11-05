@@ -28,3 +28,6 @@ OAuth locally: GitHub OAuth app and Google OAuth client with redirect URIs on `h
 Same image. Caddy in front (HTTPS, built website, proxy to gunicorn), Django and Postgres as Podman Quadlet units
 under systemd, Postgres published on localhost only, nightly `pg_dump` copied off the machine, deployment with
 pyinfra. Privacy policy and terms before the site is public.
+
+Behind Caddy, Django sees the proxy's address: the `pair` rate limit (PAIR-RATE-1) must then use the client
+address Caddy forwards (`X-Forwarded-For`, trusted only from the proxy), otherwise all devices share one limit.

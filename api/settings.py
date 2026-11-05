@@ -20,6 +20,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "api",
+    "devices",
+    "reporting",
 ]
 
 MIDDLEWARE = [
@@ -60,3 +62,6 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = REPO_ROOT / "staticfiles"
 MEDIA_ROOT = REPO_ROOT / "media"
+
+# snapshots are up to 2 MiB; report endpoints enforce their own limits
+DATA_UPLOAD_MAX_MEMORY_SIZE = 3 * 1024 * 1024

@@ -1,0 +1,93 @@
+import secrets
+
+from django.conf import settings
+from django.db import models, transaction
+from django.utils import timezone
+
+
+def generate_device_id() -> str:
+    return f"dev_{secrets.token_hex(8)}"
+
+
+class DeviceQuerySet(models.QuerySet):
+    def create_paired(self, owner, name: str, public_key: bytes) -> "Device":
+        return self.create(owner=owner, name=name, public_key=public_key, paired_at=timezone.now())
+
+
+class Device(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "active"
+        UNPAIRED_BY_DEVICE = "unpaired_by_device"
+        BLOCKED = "blocked"
+
+    class Badge(models.TextChoices):
+        NEW = "new"
+        VERIFIED = "verified"
+        FLAGGED = "flagged"
+
+    id = models.CharField(primary_key=True, max_length=20, default=generate_device_id, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="devices")
+    name = models.CharField(max_length=100)
+    public_key = models.BinaryField(unique=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    is_public = models.BooleanField(default=False)
+    badge = models.CharField(max_length=10, choices=Badge.choices, default=Badge.NEW)
+    created_at = models.DateTimeField(auto_now_add=True)
+    paired_at = models.DateTimeField(null=True)
+    last_report_at = models.DateTimeField(null=True)
+    software_version = models.CharField(max_length=40, blank=True)
+
+    objects = DeviceQuerySet.as_manager()
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.id})"
+
+    def revoke_key(self, reason: str) -> None:
+        RevokedDeviceKey.objects.update_or_create(
+            public_key=bytes(self.public_key), defaults={"device_id": self.id, "reason": reason}
+        )
+
+    @transaction.atomic
+    def unpair_by_device(self) -> None:
+        self.revoke_key(RevokedDeviceKey.Reason.UNPAIRED)
+        self.status = self.Status.UNPAIRED_BY_DEVICE
+        self.save(update_fields=["status"])
+
+    @transaction.atomic
+    def block(self) -> None:
+        self.revoke_key(RevokedDeviceKey.Reason.BLOCKED)
+        self.status = self.Status.BLOCKED
+        self.save(update_fields=["status"])
+
+    @transaction.atomic
+    def delete_with_all_data(self) -> None:
+        self.revoke_key(RevokedDeviceKey.Reason.DELETED)
+        self.delete()
+
+
+class RevokedDeviceKey(models.Model):
+    class Reason(models.TextChoices):
+        UNPAIRED = "unpaired"
+        BLOCKED = "blocked"
+        REPLACED = "replaced"
+        DELETED = "deleted"
+
+    device_id = models.CharField(max_length=20, db_index=True)
+    public_key = models.BinaryField(unique=True)
+    revoked_at = models.DateTimeField(auto_now=True)
+    reason = models.CharField(max_length=10, choices=Reason.choices)
+
+
+class PairingCode(models.Model):
+    code_hash = models.CharField(max_length=64, unique=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="pairing_codes")
+    device_name = models.CharField(max_length=100, blank=True)
+    target_device = models.ForeignKey(Device, null=True, on_delete=models.CASCADE, related_name="pairing_codes")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True)
+
+
+class PairAttempt(models.Model):
+    client_address = models.GenericIPAddressField()
+    attempted_at = models.DateTimeField(db_index=True)

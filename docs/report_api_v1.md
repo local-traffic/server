@@ -170,6 +170,7 @@ Error body, always JSON: `{"error": "<code>", "message": "<human readable>"}`, f
 | 409 | `zone_set_conflict`, `zone_set_out_of_order` | device bug | log, drop that zone set and the buckets referring to it |
 | 410 | `format_retired` | v1 no longer accepted | stop sending, keep its queue, show "update your device" |
 | 413 | `too_many_buckets`, `too_large` | over the limits | split, retry |
+| 405 | `method_not_allowed` | not a `POST` | device bug |
 | 429, 5xx, network | – | temporary | retry with backoff 30 s → 1 h, keep order |
 
 - **RPT-ERR-1** Every error response uses the body above and the status / code from this table.
