@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "reporting",
     "measurements",
     "accounts",
+    "local_views",
 ]
 
 MIDDLEWARE = [

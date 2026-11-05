@@ -38,7 +38,8 @@ Two groups with separate versions, so the device contract and the website can ch
 - All times are UTC in storage and on the wire (ISO 8601 with `Z`); the website converts to Europe/Prague.
 - Public read endpoints are cached 60 s per URL.
 - Snapshots are files outside the static file root, served only through an endpoint that checks owner or staff.
-- No PostGIS: point-in-polygon for local views runs in Python (shapely) over at most a few hundred points.
+- No PostGIS: point-in-polygon for local views is a ten-line ray casting function over at most a few hundred
+  points (`local_views/area_geometry.py`).
 
 ## Repository layout
 ```

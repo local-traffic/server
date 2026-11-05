@@ -45,7 +45,9 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 - **WEB-VIEW-1** Creating a local view requires owning at least one device; `403 forbidden` otherwise. Slug rules
   DATA-SLUG-1; taken slug → `409 slug_taken`.
 - **WEB-VIEW-2** A local view lists the public counting points whose position is inside its area (point in
-  polygon).
+  polygon, ray casting over the outer ring).
+- **WEB-VIEW-3** `area` is a GeoJSON `Polygon` with exactly one closed ring (first position = last) of 4–500
+  `[lon, lat]` positions in range; otherwise `422 invalid_field`.
 
 ## Pages
 | route | content |
