@@ -5,7 +5,8 @@ import dj_database_url
 from dotenv import load_dotenv
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(REPO_ROOT / ".env")
+# the file wins over inherited variables: dev.sh exports .env when it starts, a later edit must still apply on reload
+load_dotenv(REPO_ROOT / ".env", override=True)
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
