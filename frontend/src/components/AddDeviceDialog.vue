@@ -160,8 +160,8 @@ onUnmounted(stopWaiting)
 .add-device-dialog { width: min(34rem, calc(100vw - 2rem)); }
 .pairing-request { display: flex; flex-direction: column; gap: 0.5rem; }
 .pairing-link-row { display: flex; gap: 0.5rem; }
-.pairing-link-row input { flex: 1; min-width: 0; font-family: monospace; }
-.pairing-code-line strong { font-family: monospace; font-size: 1.1rem; letter-spacing: 0.08em; }
+.pairing-link-row input { flex: 1; min-width: 0; }
+.pairing-code-line strong { font-size: 1.1rem; letter-spacing: 0.08em; }
 .pairing-steps { padding-left: 1.25rem; line-height: 1.6; }
 .pairing-result { display: flex; flex-direction: column; gap: 0.75rem; align-items: flex-start; }
 .dialog-hint { color: var(--lane-muted); }

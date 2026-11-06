@@ -45,5 +45,5 @@ const copyPairingLink = async () => {
 
 <style scoped>
 .pairing-steps { padding-left: 1.25rem; line-height: 1.6; margin: 0; }
-.pairing-code { font-family: monospace; font-size: 1.25rem; letter-spacing: 0.08em; }
+.pairing-code { font-size: 1.25rem; letter-spacing: 0.08em; }
 </style>

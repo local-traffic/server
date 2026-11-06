@@ -170,6 +170,20 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 - **WEB-DEVPG-6** *Delete device* (red) asks to type the device's name; *Delete* is enabled only when it matches
   exactly. `DELETE me/devices/{id}` → back to `/me` with "<name> and all its data were deleted."
 - **WEB-DEVPG-7** An unknown device or another owner's (`404`) shows "Device not found" with a link to `/me`.
+- **WEB-DEVPG-8** Each counting point row that has not ended has *Place* (not placed) or *Edit placement*; it opens
+  the placement editor below the row: a map with the point as an in/out arrow (as on the front page), fields
+  *Towards* (in label) and *Away* (out label), ≤ 60 characters, *Save* and *Cancel*. One editor is open at a time.
+- **WEB-DEVPG-9** The editor's map starts at the point's placement (zoom 17), else at another placed point of the
+  device, else on the Czech Republic (WEB-HOME-2). Clicking the map moves the arrow there; the arrow can be dragged.
+  *Turn left* / *Turn right* turn it by 15°, the bearing field (0–359) sets it exactly. *Save* is disabled until
+  the point has a position; it sends `PUT me/counting_points/{id}/placement` and closes the editor.
+- **WEB-DEVPG-10** A point with `needs_check` opens with "The zone or the device changed. Check that the arrow still
+  points the way traffic counted as *in* goes, then save." *Swap in and out* (`POST .../flip`) turns the arrow by 180°
+  and swaps the labels; both clear `needs_check`.
+- **WEB-DEVPG-11** A row whose `merge_candidates` are not empty has *Merge into…*: choosing a candidate and
+  confirming sends `POST .../merge` `{into}`; the list reloads. A `409` shows its message.
+- **WEB-DEVPG-12** A counting point with more than one zone lists its zones (name, from, until); each has *Split
+  off* (`POST me/zones/{id}/split`), after which the list reloads.
 
 ### Other pages
 | route | content |
@@ -180,7 +194,7 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 | `/pair/<code>` | pairing link page, WEB-PAIRPG-1 |
 | `/login` | sign in with Google or GitHub |
 | `/me` | my devices, WEB-MYDEV-*, WEB-ADD-* |
-| `/me/devices/<id>` | device page, WEB-DEVPG-*; later: map to place each counting point and turn its arrow, labels, merge / split |
+| `/me/devices/<id>` | device page, WEB-DEVPG-* |
 | `/me/views` | my local views: draw an area, name it |
 | `/me/account` | account page, WEB-ACC-* |
 

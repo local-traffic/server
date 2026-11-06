@@ -101,6 +101,7 @@ def test_signed_out_visitor_of_a_me_page_signs_in_and_returns(website, transacti
 def test_ended_session_on_a_me_page_goes_to_sign_in(website, signed_in_owner, paired_device):
     open_page(website, f"/me/devices/{paired_device.id}")
     expect(website.get_by_role("heading", name="Kodaňská window")).to_be_visible()
+    website.wait_for_load_state("networkidle")
     Session.objects.all().delete()
 
     website.get_by_test_id("public-switch").click()
@@ -420,6 +421,7 @@ def test_device_page_waits_for_the_first_snapshot(website, signed_in_owner, pair
     website.clock.install()
     open_page(website, f"/me/devices/{paired_device.id}")
     expect(website.get_by_text("Waiting for the first snapshot from the device")).to_be_visible()
+    website.wait_for_load_state("networkidle")
 
     post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
     post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:30:00Z")
@@ -482,3 +484,148 @@ def test_foreign_device_page_says_not_found(website, signed_in_owner):
 
     expect(website.get_by_text("Device not found")).to_be_visible()
     expect(website.get_by_role("link", name="My devices").last).to_have_attribute("href", "/me")
+
+
+def report_renamed_zone(client, device, device_key) -> None:
+    post_zone_set(client, device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
+    post_zone_set(client, device, device_key, [line_zone("Main street")], "2026-11-05T15:00:00Z")
+
+
+def counting_point_row(website, point_name: str):
+    return website.get_by_test_id("counting-point-row").filter(
+        has=website.get_by_role("strong").get_by_text(point_name, exact=True)
+    )
+
+
+@pytest.mark.spec("WEB-DEVPG-8")
+def test_only_running_counting_points_can_be_placed(website, signed_in_owner, paired_device, device_key, client):
+    report_renamed_zone(client, paired_device, device_key)
+    post_snapshot(client, paired_device.id, device_key, "2026-11-05T15:30:00Z")
+    open_page(website, f"/me/devices/{paired_device.id}")
+
+    expect(counting_point_row(website, "Main").get_by_role("button", name="Place")).to_have_count(0)
+    counting_point_row(website, "Main street").get_by_role("button", name="Place").click()
+
+    placement_editor = website.get_by_test_id("placement-editor")
+    expect(placement_editor.get_by_test_id("placement-map")).to_be_visible()
+    expect(placement_editor.get_by_label("Towards")).to_be_visible()
+    expect(placement_editor.get_by_label("Away")).to_be_visible()
+    assert website.console_errors == []
+
+
+@pytest.mark.spec("WEB-DEVPG-9")
+def test_placing_a_counting_point(website, signed_in_owner, paired_device, device_key, client):
+    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
+    open_page(website, f"/me/devices/{paired_device.id}")
+    counting_point_row(website, "Main").get_by_role("button", name="Place").click()
+    placement_editor = website.get_by_test_id("placement-editor")
+    save_button = placement_editor.get_by_role("button", name="Save")
+
+    expect(save_button).to_be_disabled()
+    placement_editor.get_by_test_id("placement-map").locator("canvas").click()
+    placement_editor.get_by_role("button", name="Turn right").click()
+    placement_editor.get_by_role("button", name="Turn right").click()
+    expect(placement_editor.get_by_label("Bearing")).to_have_value("30")
+    placement_editor.get_by_label("Towards").fill("centre")
+    placement_editor.get_by_label("Away").fill("Vršovice")
+    save_button.click()
+
+    expect(placement_editor).to_be_hidden()
+    expect(counting_point_row(website, "Main")).to_contain_text("Placed")
+    placed_point = paired_device.counting_points.get()
+    assert placed_point.lat is not None and placed_point.lon is not None
+    assert (placed_point.in_bearing_deg, placed_point.in_label, placed_point.out_label) == (30, "centre", "Vršovice")
+
+
+@pytest.mark.spec("WEB-DEVPG-9")
+def test_edit_placement_starts_at_the_placement(website, signed_in_owner, paired_device, device_key, client):
+    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
+    paired_device.counting_points.update(lat=50.0697, lon=14.4589, in_bearing_deg=90)
+    open_page(website, f"/me/devices/{paired_device.id}")
+
+    counting_point_row(website, "Main").get_by_role("button", name="Edit placement").click()
+    placement_editor = website.get_by_test_id("placement-editor")
+    expect(placement_editor.get_by_label("Bearing")).to_have_value("90")
+    placement_editor.get_by_role("button", name="Turn left").click()
+    placement_editor.get_by_role("button", name="Save").click()
+
+    expect(placement_editor).to_be_hidden()
+    placed_point = paired_device.counting_points.get()
+    saved_placement = (round(placed_point.lat, 4), round(placed_point.lon, 4), placed_point.in_bearing_deg)
+    assert saved_placement == (50.0697, 14.4589, 75)
+
+
+@pytest.mark.spec("WEB-DEVPG-10")
+def test_point_to_check_explains_and_swaps(website, signed_in_owner, paired_device, device_key, client):
+    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
+    paired_device.counting_points.update(
+        lat=50.0697, lon=14.4589, in_bearing_deg=90, in_label="centre", out_label="out", needs_check=True
+    )
+    open_page(website, f"/me/devices/{paired_device.id}")
+    expect(counting_point_row(website, "Main")).to_contain_text("Check again")
+
+    counting_point_row(website, "Main").get_by_role("button", name="Edit placement").click()
+    placement_editor = website.get_by_test_id("placement-editor")
+    expect(placement_editor).to_contain_text("The zone or the device changed.")
+    placement_editor.get_by_role("button", name="Swap in and out").click()
+
+    expect(placement_editor.get_by_label("Bearing")).to_have_value("270")
+    expect(placement_editor.get_by_label("Towards")).to_have_value("out")
+    expect(counting_point_row(website, "Main")).to_contain_text("Placed")
+    checked_point = paired_device.counting_points.get()
+    assert (checked_point.in_bearing_deg, checked_point.in_label, checked_point.needs_check) == (270, "out", False)
+
+
+@pytest.mark.spec("WEB-DEVPG-11")
+def test_merging_a_renamed_zone_back(website, signed_in_owner, paired_device, device_key, client):
+    report_renamed_zone(client, paired_device, device_key)
+    open_page(website, f"/me/devices/{paired_device.id}")
+
+    counting_point_row(website, "Main").get_by_role("button", name="Merge into…").click()
+    merge_dialog = website.get_by_role("dialog")
+    merge_dialog.get_by_role("radio", name="Main street").check()
+    merge_dialog.get_by_role("button", name="Merge").click()
+
+    expect(website.get_by_test_id("counting-point-row")).to_have_count(1)
+    expect(counting_point_row(website, "Main street")).to_contain_text("Main")
+    assert paired_device.counting_points.count() == 1
+
+
+@pytest.mark.spec("WEB-DEVPG-11")
+def test_refused_merge_shows_the_reason(website, signed_in_owner, paired_device, device_key, client):
+    report_renamed_zone(client, paired_device, device_key)
+    open_page(website, f"/me/devices/{paired_device.id}")
+    website.route(
+        "**/merge",
+        lambda route: route.fulfill(
+            status=409,
+            content_type="application/json",
+            body='{"error": "merge_refused", "message": "the zones overlap in time"}',
+        ),
+    )
+
+    counting_point_row(website, "Main").get_by_role("button", name="Merge into…").click()
+    merge_dialog = website.get_by_role("dialog")
+    merge_dialog.get_by_role("radio", name="Main street").check()
+    merge_dialog.get_by_role("button", name="Merge").click()
+
+    expect(merge_dialog).to_contain_text("the zones overlap in time")
+
+
+@pytest.mark.spec("WEB-DEVPG-12")
+def test_split_undoes_a_merge(website, signed_in_owner, paired_device, device_key, client):
+    report_renamed_zone(client, paired_device, device_key)
+    old_point, new_point = paired_device.counting_points.order_by("id")
+    client.post(
+        f"/api/v1/me/counting_points/{old_point.id}/merge", data={"into": new_point.id}, content_type="application/json"
+    )
+    open_page(website, f"/me/devices/{paired_device.id}")
+
+    merged_row = counting_point_row(website, "Main street")
+    expect(merged_row.get_by_test_id("point-zone")).to_have_count(2)
+    first_zone = merged_row.get_by_test_id("point-zone").first
+    expect(first_zone).to_contain_text("Main")
+    first_zone.get_by_role("button", name="Split off").click()
+
+    expect(website.get_by_test_id("counting-point-row")).to_have_count(2)
+    assert paired_device.counting_points.count() == 2

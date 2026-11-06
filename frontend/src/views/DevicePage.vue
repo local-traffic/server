@@ -43,19 +43,7 @@
 
       <section class="owner-page-section">
         <h2>Counting points</h2>
-        <p v-if="!countingPoints.length" class="owner-page-empty">
-          The device has not sent its zones yet.
-        </p>
-        <ul class="counting-point-list">
-          <li v-for="countingPoint in countingPoints" :key="countingPoint.id" data-testid="counting-point-row">
-            <strong>{{ countingPoint.name }}</strong>
-            <span class="counting-point-detail">{{ countingPoint.zone_type }}</span>
-            <Tag :value="placementLabel(countingPoint)" severity="secondary" />
-            <span v-if="countingPoint.ended_at" class="counting-point-detail">
-              ended {{ new Date(countingPoint.ended_at).toLocaleDateString() }}
-            </span>
-          </li>
-        </ul>
+        <CountingPointList :device-id="device.id" />
       </section>
 
       <section class="danger-zone">
@@ -97,6 +85,7 @@ import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 import AddDeviceDialog from '../components/AddDeviceDialog.vue'
+import CountingPointList from '../components/CountingPointList.vue'
 import PublicSwitch from '../components/PublicSwitch.vue'
 import ScenePreview from '../components/ScenePreview.vue'
 import { fetchJson, sendJson } from '../api'
@@ -113,7 +102,6 @@ const router = useRouter()
 const deviceApiPath = `/api/v1/me/devices/${route.params.deviceId}`
 const device = ref(null)
 const isMissing = ref(false)
-const countingPoints = ref([])
 const isRenaming = ref(false)
 const typedName = ref('')
 const renameErrorText = ref('')
@@ -123,16 +111,10 @@ const isDeleteDialogVisible = ref(false)
 const typedConfirmation = ref('')
 const deleteErrorText = ref('')
 
-const placementLabel = (countingPoint) => {
-  if (countingPoint.lat === null) return 'Not placed'
-  return countingPoint.needs_check ? 'Check again' : 'Placed'
-}
-
 async function loadDevice() {
   const { devices } = await fetchJson('/api/v1/me/devices')
   device.value = devices.find((ownedDevice) => ownedDevice.id === route.params.deviceId) || null
   isMissing.value = !device.value
-  if (device.value) countingPoints.value = (await fetchJson(`${deviceApiPath}/counting_points`)).counting_points
 }
 
 const startRenaming = () => {
@@ -168,9 +150,6 @@ onMounted(loadDevice)
 .rename-error { width: 100%; color: var(--direction-out); }
 .device-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; color: var(--lane-muted); }
 .public-switch-field { display: inline-flex; align-items: center; gap: 0.5rem; }
-.counting-point-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-.counting-point-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
-.counting-point-detail { color: var(--lane-muted); }
 .confirm-dialog { width: min(32rem, calc(100vw - 2rem)); }
 .confirm-input { width: 100%; margin-top: 0.5rem; }
 </style>

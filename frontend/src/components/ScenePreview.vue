@@ -30,6 +30,7 @@ const props = defineProps({ deviceId: { type: String, required: true } })
 const zoneSet = ref(null)
 const snapshotUrl = ref('')
 let reloadTimer = null
+let isLoading = false
 
 const toPixels = ([normalizedX, normalizedY]) => ({
   x: normalizedX * zoneSet.value.frame.width,
@@ -78,10 +79,17 @@ async function loadSnapshotUrl() {
   return snapshotResponse.ok ? URL.createObjectURL(await snapshotResponse.blob()) : ''
 }
 
+// a slow load finishing after a newer one would overwrite its answer, so loads never overlap
 async function loadScene() {
-  zoneSet.value = await fetchJson(`/api/v1/me/devices/${props.deviceId}/zones`).catch(fetchMissingIsNull)
-  if (!snapshotUrl.value) snapshotUrl.value = await loadSnapshotUrl()
-  if (zoneSet.value && snapshotUrl.value) clearInterval(reloadTimer)
+  if (isLoading) return
+  isLoading = true
+  try {
+    zoneSet.value = await fetchJson(`/api/v1/me/devices/${props.deviceId}/zones`).catch(fetchMissingIsNull)
+    if (!snapshotUrl.value) snapshotUrl.value = await loadSnapshotUrl()
+    if (zoneSet.value && snapshotUrl.value) clearInterval(reloadTimer)
+  } finally {
+    isLoading = false
+  }
 }
 
 onMounted(() => {

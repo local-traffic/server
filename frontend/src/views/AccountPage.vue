@@ -9,7 +9,8 @@
       <dd>{{ new Date(account.created_at).toLocaleDateString() }}</dd>
       <dt>Signs in with</dt>
       <dd>
-        <ul class="sign-in-accounts">
+        <span v-if="!account.sign_in_accounts.length" class="sign-in-email">no linked sign-in account</span>
+        <ul v-else class="sign-in-accounts">
           <li v-for="signInAccount in account.sign_in_accounts" :key="signInAccount.provider">
             <i :class="`pi pi-${signInAccount.provider}`" /> {{ PROVIDER_NAMES[signInAccount.provider] }}
             <span class="sign-in-email">{{ signInAccount.email || 'no email shared' }}</span>
