@@ -6,11 +6,38 @@ function readCookie(cookieName) {
 
 export const readCsrfToken = () => readCookie('csrftoken')
 
+export class ApiError extends Error {
+  constructor(apiPath, httpStatus, errorAnswer) {
+    super(errorAnswer.message || `${apiPath}: ${httpStatus}`)
+    this.httpStatus = httpStatus
+  }
+}
+
+export const isOwnerPagePath = (pagePath) => /^\/me(\/|$)/.test(pagePath)
+
+export const signInPathReturningTo = (returnPath) => `/login?next=${encodeURIComponent(returnPath)}`
+
+async function readApiAnswer(apiPath, apiResponse) {
+  if (apiResponse.status === 401 && isOwnerPagePath(window.location.pathname)) {
+    window.location.assign(signInPathReturningTo(window.location.pathname))
+  }
+  if (!apiResponse.ok) throw new ApiError(apiPath, apiResponse.status, await apiResponse.json().catch(() => ({})))
+  return apiResponse.status === 204 ? null : apiResponse.json()
+}
+
 export async function fetchJson(apiPath, searchParams) {
   const requestUrl = searchParams ? `${apiPath}?${new URLSearchParams(searchParams)}` : apiPath
-  const apiResponse = await fetch(requestUrl, { credentials: 'same-origin' })
-  if (!apiResponse.ok) throw new Error(`${apiPath}: ${apiResponse.status}`)
-  return apiResponse.json()
+  return readApiAnswer(apiPath, await fetch(requestUrl, { credentials: 'same-origin' }))
+}
+
+export async function sendJson(httpMethod, apiPath, requestBody) {
+  const apiResponse = await fetch(apiPath, {
+    method: httpMethod,
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': readCsrfToken() },
+    body: requestBody === undefined ? undefined : JSON.stringify(requestBody)
+  })
+  return readApiAnswer(apiPath, apiResponse)
 }
 
 export async function signOut() {
@@ -23,12 +50,17 @@ export async function signOut() {
 
 const SIGN_IN_ERROR_PARAMS = ['error', 'error_process']
 
+const isRelativePath = (candidatePath) => /^\/(?![/\\])/.test(candidatePath || '')
+
 // a relative path: allauth only returns to this site, and sign-in errors of earlier attempts are dropped
 function returnPathAfterSignIn() {
   const currentParams = new URLSearchParams(window.location.search)
+  if (window.location.pathname === '/login') {
+    const requestedPath = currentParams.get('next')
+    return isRelativePath(requestedPath) ? requestedPath : '/'
+  }
   SIGN_IN_ERROR_PARAMS.forEach((errorParam) => currentParams.delete(errorParam))
-  const returnPath = window.location.pathname === '/login' ? '/' : window.location.pathname
-  return currentParams.size ? `${returnPath}?${currentParams}` : returnPath
+  return currentParams.size ? `${window.location.pathname}?${currentParams}` : window.location.pathname
 }
 
 export function signInWith(provider) {

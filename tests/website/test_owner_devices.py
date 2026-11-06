@@ -1,10 +1,17 @@
+from datetime import timedelta
+
 import pytest
+import time_machine
 from django.contrib.auth.models import User
+from django.utils import timezone
 
 from devices.models import Device, PairingCode
-from devices.pairing_codes import hash_pairing_code
-from tests.device_signing import post_snapshot
+from devices.pairing_codes import PAIRING_CODE_LIFETIME, hash_pairing_code
+from local_views.models import LocalView
+from reporting.utc_time import format_utc_timestamp
+from tests.device_signing import SimulatedDeviceKey, post_snapshot
 from tests.report_bodies import line_zone, post_zone_set
+from tests.reporting.test_pairing import post_pair
 
 
 @pytest.fixture(autouse=True)
@@ -203,3 +210,72 @@ def test_changes_without_a_csrf_token_are_refused(device_owner, paired_device):
     assert patch_response.status_code == 403
     paired_device.refresh_from_db()
     assert not paired_device.is_public
+
+
+@pytest.mark.spec("WEB-ME-3")
+def test_me_shows_account_facts(owner_client, device_owner, paired_device):
+    device_owner.socialaccount_set.create(provider="github", uid="17", extra_data={"email": "jana@example.org"})
+    device_owner.socialaccount_set.create(provider="google", uid="42", extra_data={})
+    LocalView.objects.create(slug="kodanska", title="Kodaňská", owner=device_owner, area={})
+
+    me_answer = owner_client.get("/api/v1/me").json()
+
+    assert me_answer["created_at"] == format_utc_timestamp(device_owner.date_joined)
+    assert me_answer["sign_in_accounts"] == [
+        {"provider": "github", "email": "jana@example.org"},
+        {"provider": "google", "email": None},
+    ]
+    assert (me_answer["device_count"], me_answer["local_view_count"]) == (1, 1)
+
+
+def create_pairing_link(signed_in_client, **code_request) -> str:
+    return signed_in_client.post("/api/v1/me/pairing_codes", data=code_request, content_type="application/json").json()[
+        "code"
+    ]
+
+
+@pytest.mark.spec("WEB-PAIR-2")
+def test_new_pairing_code_is_waiting(owner_client):
+    pairing_code = create_pairing_link(owner_client)
+
+    code_status = owner_client.get(f"/api/v1/me/pairing_codes/{pairing_code.lower()}").json()
+
+    assert code_status == {"status": "waiting", "device_id": None}
+
+
+@pytest.mark.spec("WEB-PAIR-2")
+def test_used_pairing_code_names_the_new_device(owner_client, client):
+    pairing_code = create_pairing_link(owner_client)
+    paired_device_id = post_pair(client, pairing_code, SimulatedDeviceKey()).json()["device_id"]
+
+    code_status = owner_client.get(f"/api/v1/me/pairing_codes/{pairing_code}").json()
+
+    assert code_status == {"status": "paired", "device_id": paired_device_id}
+
+
+@pytest.mark.spec("WEB-PAIR-2")
+def test_used_replace_key_code_names_the_rekeyed_device(owner_client, client, paired_device):
+    pairing_code = create_pairing_link(owner_client, target_device=paired_device.id)
+    post_pair(client, pairing_code, SimulatedDeviceKey())
+
+    code_status = owner_client.get(f"/api/v1/me/pairing_codes/{pairing_code}").json()
+
+    assert code_status == {"status": "paired", "device_id": paired_device.id}
+
+
+@pytest.mark.spec("WEB-PAIR-2")
+def test_unused_pairing_code_expires(owner_client):
+    pairing_code = create_pairing_link(owner_client)
+
+    with time_machine.travel(timezone.now() + PAIRING_CODE_LIFETIME + timedelta(seconds=1)):
+        code_status = owner_client.get(f"/api/v1/me/pairing_codes/{pairing_code}").json()
+
+    assert code_status == {"status": "expired", "device_id": None}
+
+
+@pytest.mark.spec("WEB-PAIR-2")
+def test_unknown_or_foreign_pairing_code_looks_missing(owner_client, stranger_client):
+    pairing_code = create_pairing_link(owner_client)
+
+    assert_api_error(stranger_client.get(f"/api/v1/me/pairing_codes/{pairing_code}"), 404, "not_found")
+    assert_api_error(owner_client.get("/api/v1/me/pairing_codes/AAAA-BBBB"), 404, "not_found")

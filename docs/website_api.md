@@ -7,19 +7,20 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 
 | endpoint | who | returns / does |
 |---|---|---|
-| `GET session` | anyone | **WEB-SESSION-1** `{is_signed_in, display_name, providers}` (`providers`: sign-in providers with credentials, WEB-SIGNIN-6); sets the `csrftoken` cookie the website sends back on writes and sign-in |
+| `GET session` | anyone | **WEB-SESSION-1** `{is_signed_in, display_name, is_staff, providers}` (`providers`: sign-in providers with credentials, WEB-SIGNIN-6); sets the `csrftoken` cookie the website sends back on writes and sign-in |
 | `GET health` | anyone | **WEB-HEALTH-1** `200 {"status": "ok"}`, no database access |
 | `GET map/counting_points` | public | public counting points (ZONE-VIS-1): id, name, lat, lon, in_bearing_deg, labels, zone type, device id, badge, last report |
 | `GET map/sparklines` | public | **WEB-SPARK-1** per public counting point the 24 five-minute windows before now (rounded down): `{sparklines: {point_id: [{start, totals: {in: n, out: n}, observed_s}]}}`; totals are summed over classes, keys as in the buckets |
 | `GET devices/{id}` | public if device public, else owner / staff | **WEB-PUB-1** `{id, name, badge, last_report_at, counting_points}`; visitors get only public counting points (ZONE-VIS-1), owner and staff all |
 | `GET counting_points/{id}/counts?from&to&step` | public if the point is public, else owner / staff | `{step_s, steps: [{start, counts, observed_s}], changes: [{at, kind}]}`, see WEB-CNT-* |
 | `GET views/{slug}` | public | local view: title, area, public counting points inside the area |
-| `GET me` | signed in | **WEB-ME-1** `{id, display_name, providers}`; display name as `owner_name` in PAIR-REQ-6 |
+| `GET me` | signed in | **WEB-ME-1** `{id, display_name, providers}`; display name as `owner_name` in PAIR-REQ-6. **WEB-ME-3** also `created_at` (account creation), `sign_in_accounts: [{provider, email}]` (email of the linked provider account or `null`), `device_count`, `local_view_count` |
 | `DELETE me` | signed in | **WEB-ME-2** delete the account (DATA-DEL-2), sign out, `204` |
 | `GET me/devices` | owner | **WEB-DEV-1** `{devices: [{id, name, status, badge, is_public, last_report_at, software_version}]}`, own devices only (staff: all) |
 | `PATCH me/devices/{id}` | owner | **WEB-DEV-2** `name` (1–100 characters), `is_public`; answers the device |
 | `DELETE me/devices/{id}` | owner | **WEB-DEV-3** delete with all data (PAIR-DEL-1), `204` |
 | `POST me/pairing_codes` | owner | **WEB-PAIR-1** `{device_name?}` or `{target_device}` (own device) → `201 {code, link, expires_in_s}`, link `PUBLIC_BASE_URL/pair/<code>` |
+| `GET me/pairing_codes/{code}` | owner of the code | **WEB-PAIR-2** `{status, device_id}`: `waiting` (unused, not expired, `device_id` null), `paired` (used; `device_id` of the device it created or re-keyed), `expired` (unused and past `expires_at`). Code normalized as PAIR-CODE-2. Unknown code or another owner's code → `404 not_found` |
 | `GET me/devices/{id}/snapshot` | owner, staff | latest snapshot JPEG, `Cache-Control: private, no-store`; `404` if none |
 | `GET me/devices/{id}/zones` | owner, staff | **WEB-DEV-4** current zone set: `{zone_set_hash, active_from, frame, zones}`; `404` if none |
 | `GET me/devices/{id}/counting_points` | owner, staff | **WEB-DEV-5** all counting points incl. unplaced and ended: `{id, name, zone_type, lat, lon, in_bearing_deg, in_label, out_label, needs_check, ended_at, zones: [{id, name, active_from, ended_at}]}` |
@@ -70,7 +71,7 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 ```
 - **WEB-HOME-1** Top bar: brand `localtraffic.live`, link Map, *Sign in* opening the choice *Continue with Google* /
   *Continue with GitHub* (a form `POST` to allauth's `/_allauth/browser/v1/auth/provider/redirect` with `provider`,
-  `process=login`, `callback_url`, CSRF token). Signed in: the display name and *Sign out* (`DELETE
+  `process=login`, `callback_url`, CSRF token). Signed in: the account menu (WEB-MENU-1) with *Sign out* (`DELETE
   /_allauth/browser/v1/auth/session`).
 - **WEB-HOME-2** The map starts on the Czech Republic (center 49.82 N 15.47 E, zoom 6.4) and keeps its position in the
   URL hash (`#zoom/lat/lon`). Each public counting point (`map/counting_points`) is an arrow rotated to
@@ -100,18 +101,88 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 - **WEB-SIGNIN-6** Only providers with a client id in the environment are offered and can be started; without any,
   the sign-in menu says sign-in is not set up.
 
+### Account menu
+- **WEB-MENU-1** Signed in, the top bar shows the link *My devices* (`/me`) next to *Map*, and the display name opens
+  a menu: *My devices*, *Account* (`/me/account`), *Admin* (`/admin/`, only when `is_staff`), a separator, *Sign out*.
+  Hiding *Admin* is convenience only; the admin checks staff rights itself (ADMIN-1).
+- **WEB-MENU-2** Below 640 px width *Map* and *My devices* move into the menu; signed out, the menu is the sign-in
+  choice (WEB-HOME-1) plus *Map*.
+- **WEB-GUARD-1** Opening a `/me` page signed out goes to `/login?next=<path>`; after sign-in the user returns to
+  `<path>`; a `next` that is not a relative path of this site is ignored (return to `/`).
+- **WEB-GUARD-2** An API answer `401 not_signed_in` on a `/me` page (session ended meanwhile) goes to
+  `/login?next=<current path>`.
+
+### Account page `/me/account`
+- **WEB-ACC-1** Shows the display name, the account's creation date, each linked sign-in account (Google / GitHub
+  with its email, "no email shared" when `null`), and the numbers of devices and local views (WEB-ME-3).
+- **WEB-ACC-2** A red *Delete account* button opens step 1: a dialog listing what is deleted: the account, its
+  *N* devices with all their counts, zones, snapshots and reports, its *M* local views, and that the paired devices
+  stop reporting (they get `device_revoked`). *Cancel* closes, *Continue* goes to step 2.
+- **WEB-ACC-3** Step 2 asks to type `delete my account`; *Delete everything* (red) is enabled only when the input,
+  trimmed and lower-cased, is exactly that text. It calls `DELETE me`; on `204` the website shows the front page
+  with "Your account and all its data were deleted." (dismissible) and the top bar signed out.
+- **WEB-ACC-4** If `DELETE me` fails, the dialog stays open with "Deleting failed, nothing was deleted. Try again.";
+  the account is unchanged.
+
+### My devices `/me`
+- **WEB-MYDEV-1** A list of `me/devices`, oldest first: name (link to `/me/devices/<id>`), state (WEB-MYDEV-2),
+  badge, last report (relative time, exact time on hover), software version, public switch (`PATCH is_public`).
+  Without devices: "No devices yet" and *Add device*.
+- **WEB-MYDEV-2** State shown per device, first match wins: `blocked` → *Blocked by the operator*;
+  `unpaired_by_device` → *Unpaired on the device*; no `last_report_at` → *Waiting for the first report*;
+  `last_report_at` older than 15 minutes → *Not reporting since <time>*; else *Reporting*.
+- **WEB-MYDEV-3** The public switch is disabled for a blocked device. Turning it on shows once "Only placed counting
+  points appear on the map." A failed change puts the switch back and shows the error.
+- **WEB-MYDEV-4** The list reloads every 30 s while the page is open.
+
+### Add device dialog
+- **WEB-ADD-1** *Add device* opens a dialog with an optional name (≤ 100 characters) and *Create pairing link*
+  (`POST me/pairing_codes`). It then shows the link with a copy button, the code alone, a countdown from 15:00 and the
+  steps: open the device's page → *Server* → paste the link → *Pair*.
+- **WEB-ADD-2** While the dialog is open it asks `me/pairing_codes/{code}` every 3 s. `paired` → "Paired as
+  <name>" with *Open device* (`/me/devices/<device_id>`) and the list reloads; `expired` or the countdown at 0 →
+  "The link expired" with *New link*, which creates a new code with the same name.
+- **WEB-ADD-3** Closing the dialog stops asking but does not invalidate the code; it stays valid until used or
+  expired. Several open codes are independent.
+- **WEB-ADD-4** Opened from a device page with *Replace key* (WEB-DEVPG-5), the dialog has no name field, creates
+  the code with `target_device`, and explains: "Use this after re-flashing the SD card or when the device lost its
+  key. History and badge stay; every counting point has to be checked again."
+
+### Pairing link page `/pair/<code>`
+- **WEB-PAIRPG-1** Public. Explains that this is a pairing link for a localtraffic.live counting device and that it
+  belongs into the device's page (*Server* → paste → *Pair*), shows the code and a button copying the full link. It
+  does not look the code up (no way to test codes from the browser).
+
+### Device page `/me/devices/<id>`
+- **WEB-DEVPG-1** Header: name with *Rename* (inline, 1–100 characters, validation errors shown under the field,
+  *Escape* cancels), state (WEB-MYDEV-2), badge, last report, software version, public switch (WEB-MYDEV-3).
+- **WEB-DEVPG-2** The latest snapshot with the current zones (`me/devices/{id}/zones`) drawn over it: each line with
+  its name and an in arrow (teal) and out arrow (coral), polygons outlined. Coordinates are scaled from the zone set's
+  frame to the image. Without a snapshot or zone set: "Waiting for the first snapshot from the device", reloaded
+  every 10 s.
+- **WEB-DEVPG-3** Counting points of the device (`me/devices/{id}/counting_points`): name, zone type, *Not placed* /
+  *Check again* (`needs_check`) / *Placed*, end date when ended.
+- **WEB-DEVPG-4** `unpaired_by_device` shows a banner: "This device was unpaired on the device. Its data is kept.
+  Pair it again with *Replace key* or delete it." `blocked` shows: "Blocked by the operator. The data is kept and
+  hidden from the public."
+- **WEB-DEVPG-5** *Replace key* opens the add device dialog for this device (WEB-ADD-4); disabled when blocked
+  (PAIR-RPL-2).
+- **WEB-DEVPG-6** *Delete device* (red) asks to type the device's name; *Delete* is enabled only when it matches
+  exactly. `DELETE me/devices/{id}` → back to `/me` with "<name> and all its data were deleted."
+- **WEB-DEVPG-7** An unknown device or another owner's (`404`) shows "Device not found" with a link to `/me`.
+
 ### Other pages
 | route | content |
 |---|---|
 | `/` | map, public counting points as arrow pairs on the road, sparkline popup per point |
 | `/d/<device_id>` | device page: badge, graphs per counting point and direction (day / week / month), gaps as gaps, change markers |
 | `/<slug>` | local view: map limited to the area, its counting points, summed graphs |
-| `/pair/<code>` | landing page of the pairing link opened in a browser: explains to paste the link into the device |
+| `/pair/<code>` | pairing link page, WEB-PAIRPG-1 |
 | `/login` | sign in with Google or GitHub |
-| `/me` | my devices: add device (shows pairing link and code), status, last report, public switch, delete |
-| `/me/devices/<id>` | snapshot with zones and in/out arrows drawn over it, map to place each counting point and turn its arrow, labels, merge / split, replace key |
+| `/me` | my devices, WEB-MYDEV-*, WEB-ADD-* |
+| `/me/devices/<id>` | device page, WEB-DEVPG-*; later: map to place each counting point and turn its arrow, labels, merge / split |
 | `/me/views` | my local views: draw an area, name it |
-| `/me/account` | linked accounts, delete account |
+| `/me/account` | account page, WEB-ACC-* |
 
 The in/out arrows over the snapshot are drawn in the browser from the zone set: for a line `p1 → p2` in pixels,
 "in" is the side `(-dy, dx)` of the direction `(dx, dy) = p2 - p1` (image coordinates, y down); a track crossing

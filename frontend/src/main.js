@@ -11,7 +11,13 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import 'primeicons/primeicons.css'
 import './styles.css'
 import App from './App.vue'
+import { isOwnerPagePath, signInPathReturningTo } from './api'
+import { loadSession } from './session'
+import AccountPage from './views/AccountPage.vue'
+import DevicePage from './views/DevicePage.vue'
 import FrontPage from './views/FrontPage.vue'
+import MyDevicesPage from './views/MyDevicesPage.vue'
+import PairingLinkPage from './views/PairingLinkPage.vue'
 
 const SignalAmberPreset = definePreset(Aura, {
   semantic: {
@@ -26,8 +32,18 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: FrontPage },
-    { path: '/login', component: FrontPage }
+    { path: '/login', component: FrontPage },
+    { path: '/pair/:pairingCode', component: PairingLinkPage },
+    { path: '/me', component: MyDevicesPage },
+    { path: '/me/account', component: AccountPage },
+    { path: '/me/devices/:deviceId', component: DevicePage }
   ]
+})
+
+router.beforeEach(async (destination) => {
+  if (!isOwnerPagePath(destination.path)) return true
+  const { is_signed_in: isSignedIn } = await loadSession()
+  return isSignedIn || signInPathReturningTo(destination.fullPath)
 })
 
 document.documentElement.classList.add('app-dark')

@@ -6,7 +6,7 @@ PostgreSQL, Django models. All timestamps `timestamptz` in UTC. `→` is a forei
 |---|---|---|---|
 | auth | `User` | Django default; allauth `SocialAccount` rows hang off it | |
 | devices | `Device` | `id` (`dev_` + 16 hex), → owner `User`, `name`, `public_key` (32 bytes), `status` (`active`, `unpaired_by_device`, `blocked`), `is_public` (default false), `badge` (`new`, `verified`, `flagged`; default `new`), `created_at`, `paired_at`, `last_report_at`, `software_version` | pk `id`; `public_key` unique |
-| devices | `PairingCode` | `code_hash`, → owner `User`, `device_name`, → `target_device` (nullable, replace key), `created_at`, `expires_at`, `used_at` | `code_hash` unique |
+| devices | `PairingCode` | `code_hash`, → owner `User`, `device_name`, → `target_device` (nullable, replace key), `created_at`, `expires_at`, `used_at`, → `paired_device` (nullable, the device created or re-keyed with it, WEB-PAIR-2) | `code_hash` unique |
 | devices | `RevokedDeviceKey` | `device_id` (plain string, no FK: survives deletion), `public_key`, `revoked_at`, `reason` (`unpaired`, `blocked`, `replaced`, `deleted`) | `public_key` unique |
 | devices | `CountingPoint` | → `Device`, `name`, `lat`, `lon`, `in_bearing_deg`, `in_label`, `out_label` (all placement fields nullable), `needs_check`, `ended_at` | |
 | devices | `Zone` | → `Device`, → `CountingPoint`, `name`, `type` (`line`, `polygon`), `active_from`, `ended_at` (nullable) | index `(device, name)` |

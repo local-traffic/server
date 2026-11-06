@@ -84,3 +84,10 @@ def report_public_camera(client, device, device_key, zone_name: str, placement: 
     device.is_public = True
     device.save()
     return counting_point
+
+
+def sign_in_browser(website, client, user) -> None:
+    client.force_login(user)
+    website.context.add_cookies(
+        [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": website.base_url}]
+    )

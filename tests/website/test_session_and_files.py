@@ -5,7 +5,7 @@ import pytest
 def test_session_of_a_visitor_sets_the_csrf_cookie(client, db):
     session_response = client.get("/api/v1/session")
 
-    assert session_response.json() == {"is_signed_in": False, "display_name": None, "providers": []}
+    assert session_response.json() == {"is_signed_in": False, "display_name": None, "is_staff": False, "providers": []}
     assert "csrftoken" in session_response.cookies
 
 
@@ -14,8 +14,14 @@ def test_session_of_a_signed_in_user_has_the_display_name(owner_client):
     assert owner_client.get("/api/v1/session").json() | {"providers": None} == {
         "is_signed_in": True,
         "display_name": "Jana N.",
+        "is_staff": False,
         "providers": None,
     }
+
+
+@pytest.mark.spec("WEB-SESSION-1")
+def test_session_tells_staff_apart(staff_client):
+    assert staff_client.get("/api/v1/session").json()["is_staff"] is True
 
 
 @pytest.fixture

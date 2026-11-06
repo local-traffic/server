@@ -1,14 +1,20 @@
 from django.conf import settings
 from django.http import FileResponse, HttpRequest
+from django.utils import timezone
 from ninja import Router, Schema, Status
 from ninja.security import django_auth
 from pydantic import Field
 
 from api.api_errors import not_found
 from devices.counting_point_merge import merge_candidates, merge_counting_points, split_zone
-from devices.models import CountingPoint, Device
+from devices.models import CountingPoint, Device, PairingCode
 from devices.owner_access import owned_counting_point, owned_device, owned_zone, visible_devices
-from devices.pairing_codes import PAIRING_CODE_LIFETIME, create_pairing_code, format_pairing_code
+from devices.pairing_codes import (
+    PAIRING_CODE_LIFETIME,
+    create_pairing_code,
+    format_pairing_code,
+    hash_pairing_code,
+)
 from devices.snapshot_files import scene_snapshot_path
 from reporting.utc_time import format_utc_timestamp
 from reporting.zone_sets import latest_activation
@@ -117,6 +123,18 @@ def create_device_pairing_code(request: HttpRequest, pairing_code_request: Pairi
             "expires_in_s": int(PAIRING_CODE_LIFETIME.total_seconds()),
         },
     )
+
+
+@owner_router.get("/pairing_codes/{pairing_code}")
+def show_pairing_code_status(request: HttpRequest, pairing_code: str) -> dict:
+    owned_code = PairingCode.objects.filter(owner=request.user, code_hash=hash_pairing_code(pairing_code)).first()
+    if owned_code is None:
+        raise not_found()
+    if owned_code.used_at is not None:
+        return {"status": "paired", "device_id": owned_code.paired_device_id}
+    if owned_code.expires_at <= timezone.now():
+        return {"status": "expired", "device_id": None}
+    return {"status": "waiting", "device_id": None}
 
 
 @owner_router.get("/devices/{device_id}/snapshot")

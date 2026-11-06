@@ -75,8 +75,9 @@ def test_signed_in_user_sees_the_name_and_signs_out(website, device_owner, live_
     )
     open_front_page(website)
 
-    expect(website.get_by_test_id("signed-in-name")).to_have_text("Jana N.")
-    website.get_by_role("button", name="Sign out").click()
+    expect(website.get_by_test_id("account-menu-button")).to_have_text("Jana N.")
+    website.get_by_test_id("account-menu-button").click()
+    website.get_by_role("menuitem", name="Sign out").click()
 
     expect(website.get_by_role("button", name="Sign in")).to_be_visible()
 

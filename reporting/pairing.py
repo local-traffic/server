@@ -80,7 +80,8 @@ def pair_device(pairing_code: PairingCode, public_key: bytes, now: datetime) -> 
     else:
         device = create_owner_device(pairing_code, public_key)
     pairing_code.used_at = now
-    pairing_code.save(update_fields=["used_at"])
+    pairing_code.paired_device = device
+    pairing_code.save(update_fields=["used_at", "paired_device"])
     return device
 
 

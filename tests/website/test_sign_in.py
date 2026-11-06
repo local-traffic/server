@@ -106,6 +106,7 @@ def test_github_sign_in_creates_the_account_and_returns_to_the_page(client, db, 
     assert client.get("/api/v1/session").json() | {"providers": None} == {
         "is_signed_in": True,
         "display_name": "Jana N.",
+        "is_staff": False,
         "providers": None,
     }
 

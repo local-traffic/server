@@ -51,6 +51,7 @@ import Tag from 'primevue/tag'
 import { Bar } from 'vue-chartjs'
 import { BarElement, CategoryScale, Chart as ChartJS, Legend, LinearScale, Tooltip } from 'chart.js'
 import { fetchJson } from '../api'
+import { BADGE_LABELS, BADGE_SEVERITIES } from '../device_states'
 import {
   COUNT_PERIODS,
   chartSeries,
@@ -65,8 +66,6 @@ import {
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend)
 ChartJS.defaults.font.family = "'IBM Plex Sans', sans-serif"
 
-const BADGE_LABELS = { new: 'new camera', verified: 'verified by platform', flagged: 'flagged' }
-const BADGE_SEVERITIES = { new: 'secondary', verified: 'success', flagged: 'danger' }
 const DIRECTION_COLORS = { in: '#2bc4b0', out: '#ff7350' }
 const NOT_COUNTED_FILL = 'rgba(236, 235, 228, 0.06)'
 

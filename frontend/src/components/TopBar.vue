@@ -1,13 +1,18 @@
 <template>
   <header class="top-bar">
     <a href="/" class="brand" data-testid="brand">localtraffic<span class="brand-tld">.live</span></a>
-    <nav class="top-bar-links">
-      <a href="/" class="top-bar-link">Map</a>
+    <nav class="top-bar-links" data-testid="top-bar-links">
+      <RouterLink to="/" class="top-bar-link">Map</RouterLink>
+      <RouterLink v-if="session.is_signed_in" to="/me" class="top-bar-link">My devices</RouterLink>
     </nav>
     <div class="account-area">
       <template v-if="session.is_signed_in">
-        <span class="signed-in-name" data-testid="signed-in-name">{{ session.display_name }}</span>
-        <Button label="Sign out" size="small" severity="secondary" text @click="leaveSession" />
+        <Button
+          :label="session.display_name" icon="pi pi-angle-down" icon-pos="right" size="small" severity="secondary"
+          text data-testid="account-menu-button" aria-haspopup="true"
+          @click="(clickEvent) => accountMenu.toggle(clickEvent)"
+        />
+        <Menu ref="accountMenu" :model="accountMenuEntries" popup data-testid="account-menu" />
       </template>
       <template v-else>
         <Button label="Sign in" size="small" @click="(clickEvent) => signInPopover.toggle(clickEvent)" />
@@ -27,6 +32,7 @@
             <p v-if="!session.providers.length" class="sign-in-hint" data-testid="sign-in-unavailable">
               Sign-in is not set up on this server yet.
             </p>
+            <RouterLink to="/" class="narrow-screen-only top-bar-link">Map</RouterLink>
           </div>
         </Popover>
       </template>
@@ -45,19 +51,40 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
+import Menu from 'primevue/menu'
 import Message from 'primevue/message'
 import Popover from 'primevue/popover'
-import { fetchJson, signInWith, signOut } from '../api'
+import { isOwnerPagePath, signInWith, signOut } from '../api'
+import { PROVIDER_NAMES } from '../sign_in_providers'
+import { loadSession, session } from '../session'
 
-const PROVIDER_NAMES = { google: 'Google', github: 'GitHub' }
+const NARROW_SCREEN_QUERY = '(max-width: 639px)'
 
 const route = useRoute()
 const router = useRouter()
-const session = ref({ is_signed_in: false, display_name: null, providers: [] })
 const signInPopover = ref(null)
+const accountMenu = ref(null)
+const narrowScreenMedia = window.matchMedia(NARROW_SCREEN_QUERY)
+const isNarrowScreen = ref(narrowScreenMedia.matches)
+const followScreenWidth = (mediaChange) => { isNarrowScreen.value = mediaChange.matches }
+
+const leaveSession = async () => {
+  await signOut()
+  await loadSession()
+  if (isOwnerPagePath(route.path)) router.push('/')
+}
+
+const accountMenuEntries = computed(() => [
+  ...(isNarrowScreen.value ? [{ label: 'Map', command: () => router.push('/') }] : []),
+  { label: 'My devices', command: () => router.push('/me') },
+  { label: 'Account', command: () => router.push('/me/account') },
+  ...(session.value.is_staff ? [{ label: 'Admin', url: '/admin/' }] : []),
+  { separator: true },
+  { label: 'Sign out', command: leaveSession }
+])
 
 const signInErrorText = computed(() => {
   if (route.query.error_process !== 'login' || !route.query.error) return ''
@@ -71,16 +98,11 @@ const dismissSignInError = () => {
   router.replace({ path: route.path === '/login' ? '/' : route.path, query: remainingQuery, hash: window.location.hash })
 }
 
-const loadSession = async () => {
-  session.value = await fetchJson('/api/v1/session')
-}
-
-const leaveSession = async () => {
-  await signOut()
-  await loadSession()
-}
-
-onMounted(loadSession)
+onMounted(() => {
+  narrowScreenMedia.addEventListener('change', followScreenWidth)
+  loadSession()
+})
+onUnmounted(() => narrowScreenMedia.removeEventListener('change', followScreenWidth))
 </script>
 
 <style scoped>
@@ -105,7 +127,12 @@ onMounted(loadSession)
 .top-bar-link { color: var(--lane-muted); text-decoration: none; font-weight: 500; }
 .top-bar-link:hover { color: var(--lane-white); }
 .account-area { display: flex; align-items: center; gap: 0.75rem; }
-.signed-in-name { color: var(--lane-muted); }
+.narrow-screen-only { display: none; }
+@media (max-width: 639px) {
+  .top-bar { gap: 1rem; }
+  .top-bar-links { visibility: hidden; }
+  .narrow-screen-only { display: block; }
+}
 .sign-in-choices { display: flex; flex-direction: column; gap: 0.5rem; width: 16rem; }
 .sign-in-hint { margin: 0 0 0.25rem; font-size: 0.85rem; color: var(--lane-muted); }
 .sign-in-error {

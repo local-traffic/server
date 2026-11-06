@@ -58,6 +58,7 @@ scripts/check.sh      # ruff check, ruff format --check, pytest, spec coverage r
 | 8 | local views (WEB-VIEW-*) | |
 | 9 | Django admin for the operator | verification |
 | 10 | website (Vue): front page WEB-HOME-*, WEB-SESSION-1, WEB-FILES-1, tested with Playwright | map and camera statistics |
+| 11 | device registration: WEB-PAIR-2, WEB-ME-3, WEB-MENU-*, WEB-GUARD-*, WEB-ACC-*, WEB-MYDEV-*, WEB-ADD-*, WEB-PAIRPG-1, WEB-DEVPG-* | owners add, see and remove devices |
 | 11 | website: owner pages (`/me`, pairing, placement, merge), device page, local views | |
 
 ## Conventions

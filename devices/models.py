@@ -106,6 +106,7 @@ class PairingCode(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True)
+    paired_device = models.ForeignKey(Device, null=True, on_delete=models.SET_NULL, related_name="+")
 
 
 class PairAttempt(models.Model):
