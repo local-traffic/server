@@ -1,5 +1,5 @@
 {
-  "format": "report/1.1",
+  "format": "report/1.0",
   "device_id": "<device_id>",
   "sent_at": "2026-11-05T14:31:07.412Z",
   "software": {"version": "0.1.0", "commit": "84f79ce"},

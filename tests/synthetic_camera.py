@@ -1,5 +1,5 @@
 """A simulated edge camera that reports over HTTP like a real device: pairs with a code, sends its zones, then
-5-minute buckets of sinus-shaped traffic with random speeds and noise levels (report/1.1, RPT-BKT-10).
+5-minute buckets of sinus-shaped traffic with random speeds and noise levels (RPT-BKT-10).
 
     uv run python -m tests.synthetic_camera --server http://127.0.0.1:8000 --pairing_code K7M4-Q2XP --keep_reporting
 """
@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 from tests.device_signing import SimulatedDeviceKey
 from tests.report_bodies import DEFAULT_FRAME, hash_zone_set, line_zone
 
-SYNTHETIC_FORMAT = "report/1.1"
+SYNTHETIC_FORMAT = "report/1.0"
 SOFTWARE = {"version": "synthetic-0.1", "commit": "synthetic"}
 ZONE_NAME = "Synthetic Crossing"
 WINDOW = timedelta(minutes=5)
