@@ -13,6 +13,7 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 | `GET map/sparklines` | public | **WEB-SPARK-1** per public counting point the 24 five-minute windows before now (rounded down): `{sparklines: {point_id: [{start, totals: {in: n, out: n}, observed_s}]}}`; totals are summed over classes, keys as in the buckets |
 | `GET devices/{id}` | public if device public, else owner / staff | **WEB-PUB-1** `{id, name, badge, last_report_at, counting_points}`; visitors get only public counting points (ZONE-VIS-1), owner and staff all |
 | `GET counting_points/{id}/counts?from&to&step` | public if the point is public, else owner / staff | `{step_s, steps: [{start, counts, observed_s}], changes: [{at, kind}]}`, see WEB-CNT-* |
+| `GET counting_points/{id}/distributions?from&to` | public if the point is public, else owner / staff | **WEB-DIST-1** `{speed_bin_kmh: 5, noise_bin_db: 5, speeds: {in: [n, …], out: […]}, noise_levels: {…}}`, see WEB-DIST-* |
 | `GET views/{slug}` | public | local view: title, area, public counting points inside the area |
 | `GET me` | signed in | **WEB-ME-1** `{id, display_name, providers}`; display name as `owner_name` in PAIR-REQ-6. **WEB-ME-3** also `created_at` (account creation), `sign_in_accounts: [{provider, email}]` (email of the linked provider account or `null`), `device_count`, `local_view_count` |
 | `DELETE me` | signed in | **WEB-ME-2** delete the account (DATA-DEL-2), sign out, `204` |
@@ -44,6 +45,10 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 - **WEB-CNT-3** `from` and `to` are UTC with `Z`, `to` after `from`, `step` one of `5m`, `1h`, `1d`, at most 2500
   steps; otherwise `422 invalid_field`.
 - **WEB-CNT-4** `changes` lists the `ZoneChange` rows of the point's zones whose activation lies in `[from, to)`.
+- **WEB-DIST-1** `speeds` and `noise_levels` sum the buckets' histograms (RPT-BKT-10) of the point's windows starting
+  in `[from, to)` over windows and classes, per key; a list is as long as its longest bucket list. Keys without any
+  histogram in the range are left out, so `{}` means "not measured".
+- **WEB-DIST-2** `from` and `to` as WEB-CNT-3, at most 400 days apart; otherwise `422 invalid_field`.
 - **WEB-VIEW-1** Creating a local view requires owning at least one device; `403 forbidden` otherwise. Slug rules
   DATA-SLUG-1; taken slug → `409 slug_taken`.
 - **WEB-VIEW-2** A local view lists the public counting points whose position is inside its area (point in
@@ -207,6 +212,10 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 - **WEB-STAT-5** The counts reload every 60 s while the page is open, so new buckets appear without a reload.
 - **WEB-STAT-6** Without counting points the page says "No counting points yet: the device has not reported its
   zones."
+- **WEB-STAT-8** Under the counts chart each card shows a *Speed* histogram (km/h) and a *Noise level* histogram
+  (dB(A)) for the same period (`distributions`, WEB-DIST-1), bars stacked per direction with the direction labels.
+  A histogram is drawn only from its first to its last non-empty bin, and only when the period holds measurements;
+  otherwise it is left out. They reload with the counts (WEB-STAT-5).
 - **WEB-STAT-7** Links to the page: *Statistics* on the owner's device page (WEB-DEVPG-1) and *All counting points of
   this camera* in the camera panel of the front page (WEB-HOME-3).
 

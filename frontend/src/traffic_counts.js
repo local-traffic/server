@@ -87,3 +87,18 @@ const ZONE_CHANGE_NAMES = {
 }
 
 export const describeZoneChange = (zoneChange) => ZONE_CHANGE_NAMES[zoneChange.kind] || zoneChange.kind
+
+// one series per direction, cut to the bins from the first to the last one holding a vehicle; null when nothing measured
+export function histogramSeries(binsByKey, directions, binWidth) {
+  const directionBins = directions.map((direction) => binsByKey[direction.key] || [])
+  const filledIndexes = directionBins.flatMap((bins) => bins.flatMap((vehicleCount, binIndex) => (vehicleCount ? [binIndex] : [])))
+  if (!filledIndexes.length) return null
+  const firstIndex = Math.min(...filledIndexes)
+  const lastIndex = Math.max(...filledIndexes)
+  const binIndexes = Array.from({ length: lastIndex - firstIndex + 1 }, (_, offset) => firstIndex + offset)
+  return {
+    labels: binIndexes.map((binIndex) => `${binIndex * binWidth}–${(binIndex + 1) * binWidth}`),
+    series: directionBins.map((bins) => binIndexes.map((binIndex) => bins[binIndex] || 0)),
+    measuredCount: directionBins.flat().reduce((total, vehicleCount) => total + vehicleCount, 0)
+  }
+}

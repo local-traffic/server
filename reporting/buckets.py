@@ -14,9 +14,14 @@ BUCKET_DURATION_S = 300
 MAX_BUCKETS_PER_REQUEST = 288
 MAX_FUTURE_START = timedelta(minutes=5)
 COUNT_KEYS_BY_ZONE_TYPE = {"line": {"in", "out"}, "polygon": {"zone_enter", "zone_exit"}}
+MAX_SPEED_BINS = 40
+MAX_NOISE_BINS = 30
 
 ClassName = Annotated[str, Field(min_length=1, max_length=32)]
 CountKey = Literal["in", "out", "zone_enter", "zone_exit"]
+VehicleNumber = Annotated[StrictInt, Field(ge=0)]
+SpeedHistogram = dict[CountKey, dict[ClassName, Annotated[list[VehicleNumber], Field(max_length=MAX_SPEED_BINS)]]]
+NoiseHistogram = dict[CountKey, dict[ClassName, Annotated[list[VehicleNumber], Field(max_length=MAX_NOISE_BINS)]]]
 
 
 class CountBucketReport(BaseModel):
@@ -25,7 +30,9 @@ class CountBucketReport(BaseModel):
     start: UtcTimestamp
     duration_s: Literal[300]
     observed_s: StrictInt = Field(ge=0, le=BUCKET_DURATION_S)
-    counts: dict[CountKey, dict[ClassName, Annotated[StrictInt, Field(ge=0)]]]
+    counts: dict[CountKey, dict[ClassName, VehicleNumber]]
+    speed_histogram: SpeedHistogram | None = None
+    noise_histogram: NoiseHistogram | None = None
 
     @model_validator(mode="after")
     def check_start_alignment(self) -> "CountBucketReport":
@@ -79,8 +86,9 @@ def resolve_bucket_zone(device: Device, bucket_report: CountBucketReport, zone_s
     if bucket_report.start > now + MAX_FUTURE_START:
         raise invalid_field("start is in the future")
     zone_type = zone_type_in_set(zone_set, bucket_report.zone_name)
-    if bucket_report.counts.keys() - COUNT_KEYS_BY_ZONE_TYPE[zone_type]:
-        raise invalid_field(f"counts of a {zone_type} zone use only {sorted(COUNT_KEYS_BY_ZONE_TYPE[zone_type])}")
+    for keyed_field in (bucket_report.counts, bucket_report.speed_histogram or {}, bucket_report.noise_histogram or {}):
+        if keyed_field.keys() - COUNT_KEYS_BY_ZONE_TYPE[zone_type]:
+            raise invalid_field(f"counts of a {zone_type} zone use only {sorted(COUNT_KEYS_BY_ZONE_TYPE[zone_type])}")
     return resolve_zone(device, bucket_report.zone_name, bucket_report.start)
 
 
@@ -88,7 +96,7 @@ def store_bucket(device: Device, zone: Zone, bucket_report: CountBucketReport, r
     stored_bucket = CountBucket.objects.filter(
         device=device, zone_name=bucket_report.zone_name, start=bucket_report.start
     ).first()
-    reported_content = {"observed_s": bucket_report.observed_s, "counts": bucket_report.counts}
+    reported_content = bucket_report.model_dump(include={"observed_s", "counts", "speed_histogram", "noise_histogram"})
     if stored_bucket is None:
         CountBucket.objects.create(
             device=device,
@@ -100,7 +108,7 @@ def store_bucket(device: Device, zone: Zone, bucket_report: CountBucketReport, r
             **reported_content,
         )
         return "accepted"
-    if {"observed_s": stored_bucket.observed_s, "counts": stored_bucket.counts} == reported_content:
+    if {content_field: getattr(stored_bucket, content_field) for content_field in reported_content} == reported_content:
         return "duplicates"
     CountBucketConflict.objects.create(
         device=device,

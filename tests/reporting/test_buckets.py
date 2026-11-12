@@ -216,3 +216,64 @@ def test_window_before_the_zone_existed_is_invalid(client, device_with_zones, de
     early_bucket = count_bucket("Main", ZONES_HASH, "2026-11-05T13:00:00Z")
 
     assert_rejected(post_buckets(client, device_with_zones, device_key, [early_bucket]), 400, "invalid_field")
+
+
+SPEED_HISTOGRAM = {"in": {"car": [0, 0, 0, 0, 0, 0, 1, 4, 5, 2]}}
+NOISE_HISTOGRAM = {"in": {"car": [0] * 12 + [2, 7, 3]}}
+
+
+def measured_bucket(speed_histogram=SPEED_HISTOGRAM, noise_histogram=NOISE_HISTOGRAM, zone_name="Main") -> dict:
+    return count_bucket(zone_name, ZONES_HASH, WINDOW_START, {"in": {"car": 12}}) | {
+        "speed_histogram": speed_histogram,
+        "noise_histogram": noise_histogram,
+    }
+
+
+@pytest.mark.spec("RPT-BKT-10")
+def test_speed_and_noise_histograms_are_stored(client, device_with_zones, device_key):
+    assert post_buckets(client, device_with_zones, device_key, [measured_bucket()]).json()["accepted"] == 1
+
+    stored_bucket = CountBucket.objects.get()
+    assert stored_bucket.speed_histogram == SPEED_HISTOGRAM
+    assert stored_bucket.noise_histogram == NOISE_HISTOGRAM
+
+
+@pytest.mark.spec("RPT-BKT-10")
+def test_bucket_without_histograms_stores_not_measured(client, device_with_zones, device_key):
+    post_buckets(client, device_with_zones, device_key, [count_bucket("Main", ZONES_HASH, WINDOW_START)])
+
+    stored_bucket = CountBucket.objects.get()
+    assert stored_bucket.speed_histogram is None
+    assert stored_bucket.noise_histogram is None
+
+
+@pytest.mark.spec("RPT-BKT-10")
+@pytest.mark.parametrize(
+    "bad_bucket",
+    [
+        measured_bucket(speed_histogram={"in": {"car": [0] * 41}}),
+        measured_bucket(noise_histogram={"in": {"car": [0] * 31}}),
+        measured_bucket(speed_histogram={"in": {"car": [1, -1]}}),
+        measured_bucket(speed_histogram={"in": {"car": [1.5]}}),
+        measured_bucket(speed_histogram={"zone_enter": {"car": [1]}}),
+        measured_bucket(noise_histogram={"in": {"": [1]}}),
+        measured_bucket(speed_histogram={"in": [1, 2]}),
+    ],
+    ids=["too-many-speed-bins", "too-many-noise-bins", "negative", "fraction", "wrong-key", "empty-class", "no-class"],
+)
+def test_invalid_histograms_reject_the_request(client, device_with_zones, device_key, bad_bucket):
+    assert_rejected(post_buckets(client, device_with_zones, device_key, [bad_bucket]), 400, "invalid_field")
+
+
+@pytest.mark.spec("RPT-BKT-11")
+def test_same_bucket_with_other_histograms_is_a_conflict(client, device_with_zones, device_key):
+    post_buckets(client, device_with_zones, device_key, [measured_bucket()])
+
+    repeated_response = post_buckets(client, device_with_zones, device_key, [measured_bucket()])
+    changed_response = post_buckets(
+        client, device_with_zones, device_key, [measured_bucket(speed_histogram={"in": {"car": [0, 12]}})]
+    )
+
+    assert repeated_response.json()["duplicates"] == 1
+    assert changed_response.json()["conflicts"] == 1
+    assert CountBucketConflict.objects.get().speed_histogram == {"in": {"car": [0, 12]}}

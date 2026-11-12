@@ -60,6 +60,7 @@ scripts/check.sh      # ruff check, ruff format --check, pytest, spec coverage r
 | 11 | device registration: WEB-PAIR-2, WEB-ME-3, WEB-MENU-*, WEB-GUARD-*, WEB-ACC-*, WEB-MYDEV-*, WEB-ADD-*, WEB-PAIRPG-1, WEB-DEVPG-* | owners add, see and remove devices |
 | 12 | placement editor, merge and split on the device page: WEB-DEVPG-8…12 | owners publish counting points |
 | 13 | device statistics page `/d/<device_id>`: WEB-STAT-* | owners and visitors see every counting point's counts over time |
+| 14 | speed and noise histograms: RPT-BKT-10…11 (`report/1.1`), WEB-DIST-*, WEB-STAT-8 | how fast and how loud traffic is |
 | 11 | website: owner pages (`/me`, pairing, placement, merge), device page, local views | |
 
 ## Conventions

@@ -108,3 +108,29 @@ def sparklines(counting_point_ids: list[int], now: datetime, window_count: int) 
         point_id: [sparkline_window(window_start, windows_by_point.get(point_id, {})) for window_start in window_starts]
         for point_id in counting_point_ids
     }
+
+
+def add_histogram(summed_bins: list[int], added_bins: list[int]) -> None:
+    summed_bins.extend([0] * (len(added_bins) - len(summed_bins)))
+    for bin_index, vehicle_count in enumerate(added_bins):
+        summed_bins[bin_index] += vehicle_count
+
+
+def sum_histograms(bucket_histograms) -> dict[str, list[int]]:
+    """Histograms of many buckets summed over buckets and classes, per count key; None (not measured) is skipped."""
+    summed_histograms: dict[str, list[int]] = {}
+    for bucket_histogram in bucket_histograms:
+        for count_key, class_histograms in (bucket_histogram or {}).items():
+            for class_bins in class_histograms.values():
+                add_histogram(summed_histograms.setdefault(count_key, []), class_bins)
+    return summed_histograms
+
+
+def counting_point_distributions(counting_point: CountingPoint, range_start: datetime, range_end: datetime) -> dict:
+    bucket_rows = CountBucket.objects.filter(
+        zone__counting_point=counting_point, start__gte=range_start, start__lt=range_end
+    ).values("speed_histogram", "noise_histogram")
+    return {
+        "speeds": sum_histograms(bucket_row["speed_histogram"] for bucket_row in bucket_rows),
+        "noise_levels": sum_histograms(bucket_row["noise_histogram"] for bucket_row in bucket_rows),
+    }

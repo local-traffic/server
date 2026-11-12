@@ -274,3 +274,76 @@ def test_map_answers_are_cached_for_a_minute(client, public_device):
     assert len(client.get("/api/v1/map/counting_points").json()["counting_points"]) == 2
     with time_machine.travel("2026-11-05T16:01:01Z", tick=False):
         assert client.get("/api/v1/map/counting_points").json()["counting_points"] == []
+
+
+def fetch_distributions(api_client, point_id: int, **query):
+    query = {"from": "2026-11-05T14:00:00Z", "to": "2026-11-05T15:00:00Z"} | query
+    return api_client.get(f"/api/v1/counting_points/{point_id}/distributions", query)
+
+
+def report_measured_buckets(client, device, device_key, histograms_by_start: dict) -> None:
+    zones_hash = hash_zone_set(ZONES, FRAME)
+    buckets = [
+        count_bucket("Main", zones_hash, start, {"in": {"car": 9}, "out": {"car": 4}}) | histograms
+        for start, histograms in histograms_by_start.items()
+    ]
+    assert post_buckets(client, device, device_key, buckets).status_code == 200
+
+
+@pytest.mark.spec("WEB-DIST-1")
+def test_distributions_sum_windows_and_classes_per_key(client, public_device, device_key):
+    report_measured_buckets(
+        client,
+        public_device,
+        device_key,
+        {
+            "2026-11-05T14:00:00Z": {
+                "speed_histogram": {"in": {"car": [0, 2, 3], "bicycle": [1]}, "out": {"car": [0, 0, 0, 4]}},
+                "noise_histogram": {"in": {"car": [0, 5]}},
+            },
+            "2026-11-05T14:05:00Z": {"speed_histogram": {"in": {"car": [0, 1, 0, 0, 1]}}},
+            "2026-11-05T14:10:00Z": {},
+            "2026-11-05T15:00:00Z": {"speed_histogram": {"in": {"car": [9]}}},
+        },
+    )
+
+    distributions = fetch_distributions(client, main_point_id()).json()
+
+    assert distributions == {
+        "speed_bin_kmh": 5,
+        "noise_bin_db": 5,
+        "speeds": {"in": [1, 3, 3, 0, 1], "out": [0, 0, 0, 4]},
+        "noise_levels": {"in": [0, 5]},
+    }
+
+
+@pytest.mark.spec("WEB-DIST-1")
+def test_distributions_without_measurements_are_empty(client, public_device, device_key):
+    report_measured_buckets(client, public_device, device_key, {"2026-11-05T14:00:00Z": {}})
+
+    distributions = fetch_distributions(client, main_point_id()).json()
+
+    assert distributions["speeds"] == {}
+    assert distributions["noise_levels"] == {}
+
+
+@pytest.mark.spec("WEB-AUTH-1")
+def test_distributions_of_a_private_device_look_missing(client, owner_client, public_device):
+    public_device.is_public = False
+    public_device.save()
+
+    assert fetch_distributions(client, main_point_id()).status_code == 404
+    assert fetch_distributions(owner_client, main_point_id()).status_code == 200
+
+
+@pytest.mark.spec("WEB-DIST-2")
+@pytest.mark.parametrize(
+    "bad_query",
+    [{"from": "2026-11-05"}, {"to": "2026-11-05T13:00:00Z"}, {"from": "2025-10-01T00:00:00Z"}],
+    ids=["not-utc", "to-before-from", "over-400-days"],
+)
+def test_invalid_distribution_query_is_rejected(client, public_device, bad_query):
+    distributions_response = fetch_distributions(client, main_point_id(), **bad_query)
+
+    assert distributions_response.status_code == 422
+    assert distributions_response.json()["error"] == "invalid_field"

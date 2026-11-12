@@ -1,5 +1,5 @@
 {
-  "format": "report/1.0",
+  "format": "report/1.1",
   "device_id": "<device_id>",
   "sent_at": "2026-11-05T14:31:07.412Z",
   "software": {"version": "0.1.0", "commit": "84f79ce"},
@@ -11,7 +11,9 @@
       "start": "2026-11-05T14:25:00Z",
       "duration_s": 300,
       "observed_s": 300,
-      "counts": {"in": {"car": 12, "bicycle": 2}, "out": {"car": 9, "truck": 1}}
+      "counts": {"in": {"car": 12, "bicycle": 2}, "out": {"car": 9, "truck": 1}},
+      "speed_histogram": {"in": {"car": [0, 0, 0, 0, 0, 0, 1, 4, 5, 2]}, "out": {"car": [0, 0, 0, 0, 0, 0, 0, 3, 4, 2]}},
+      "noise_histogram": {"in": {"car": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 7, 3]}}
     },
     {
       "zone_name": "Parking Area",

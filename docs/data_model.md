@@ -15,7 +15,7 @@ PostgreSQL, Django models. All timestamps `timestamptz` in UTC. `→` is a forei
 | reporting | `ZoneSet` | → `Device`, `zone_set_hash`, `frame` (JSON), `zones` (JSON) | unique `(device, zone_set_hash)` |
 | reporting | `ZoneSetActivation` | → `ZoneSet`, `active_from`, `received_at` | unique `(zone_set, active_from)` |
 | reporting | `SceneSnapshot` | → `Device` (one-to-one), `captured_at`, `zone_set_hash`, `file` | file path `snapshots/<device_id>.jpg` |
-| measurements | `CountBucket` | → `Device`, → `Zone`, `zone_name` (as sent), `start`, `duration_s`, `observed_s`, `counts` (JSON), → `ReportRequest` | unique `(device, zone_name, start)` |
+| measurements | `CountBucket` | → `Device`, → `Zone`, `zone_name` (as sent), `start`, `duration_s`, `observed_s`, `counts` (JSON), `speed_histogram` and `noise_histogram` (JSON, null when not measured, RPT-BKT-10), → `ReportRequest` | unique `(device, zone_name, start)` |
 | local_views | `LocalView` | `slug`, `title`, → owner `User`, `area` (GeoJSON polygon, JSON), `description`, `created_at` | `slug` unique |
 
 ## Rules

@@ -12,6 +12,8 @@ class CountBucket(AppendOnlyModel):
     duration_s = models.PositiveIntegerField()
     observed_s = models.PositiveIntegerField()
     counts = models.JSONField()
+    speed_histogram = models.JSONField(null=True)
+    noise_histogram = models.JSONField(null=True)
     report_request = models.ForeignKey("reporting.ReportRequest", on_delete=models.CASCADE, related_name="+")
 
     class Meta:
@@ -29,4 +31,6 @@ class CountBucketConflict(models.Model):
     start = models.DateTimeField()
     observed_s = models.PositiveIntegerField()
     counts = models.JSONField()
+    speed_histogram = models.JSONField(null=True)
+    noise_histogram = models.JSONField(null=True)
     report_request = models.ForeignKey("reporting.ReportRequest", on_delete=models.CASCADE, related_name="+")

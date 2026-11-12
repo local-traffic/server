@@ -131,6 +131,27 @@ Sent at device start and whenever zones change, always before buckets that refer
 - **RPT-BKT-9** `200` body:
   `{"accepted": 2, "duplicates": 0, "conflicts": 0, "server_time": "...", "device_status": "active", "notice": null}`.
 
+### Speed and noise histograms (`report/1.1`, optional)
+A bucket may carry how fast and how loud the counted vehicles were. Both fields are optional: a device without
+speed calibration or without a microphone leaves them out, and a `report/1.0` server ignores them (RPT-ENC-3).
+```json
+{
+  "zone_name": "Main Crossing", "zone_set_hash": "sha256:9a1e5c...", "start": "2026-11-05T14:25:00Z",
+  "duration_s": 300, "observed_s": 300,
+  "counts": {"in": {"car": 12, "bicycle": 2}, "out": {"car": 9}},
+  "speed_histogram": {"in": {"car": [0, 0, 0, 0, 0, 0, 1, 4, 5, 2]}, "out": {"car": [0, 0, 0, 0, 0, 0, 0, 3, 4, 2]}},
+  "noise_histogram": {"in": {"car": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 7, 3]}}
+}
+```
+- **RPT-BKT-10** `speed_histogram` and `noise_histogram` have the keys of `counts` (RPT-BKT-4, the same check against
+  the zone type) and class names; each class holds a list of vehicle numbers per bin, integers ≥ 0. Speed entry `i`
+  counts vehicles with a speed in `[5·i, 5·i + 5)` km/h, at most 40 entries (the last one also holds anything
+  faster); noise entry `i` counts vehicles whose passage measured `[5·i, 5·i + 5)` dB(A), at most 30 entries.
+  Trailing zero entries may be left out. Vehicles without a valid measurement are in no bin, so a class's bins can
+  add up to less than its count. Anything else → `400 invalid_field`. A missing field means "not measured", not zero.
+- **RPT-BKT-11** The histograms are stored with the bucket and belong to its content for RPT-BKT-6: the same key with
+  different histograms is a conflict.
+
 ### How the device makes buckets (informative, the server does not depend on it)
 Windows are aligned to the clock (`:00`, `:05`, …) on every device so cameras line up. The device builds a bucket
 60 s after the window ends (events are stored when a track completes) and sends it at a fixed per-device offset of

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
 from django.http import HttpRequest
@@ -16,26 +16,50 @@ from devices.public_visibility import (
     is_device_visible,
     public_counting_points,
 )
-from measurements.count_queries import STEP_SECONDS, counting_point_changes, counting_point_steps, sparklines
+from measurements.count_queries import (
+    STEP_SECONDS,
+    counting_point_changes,
+    counting_point_distributions,
+    counting_point_steps,
+    sparklines,
+)
 from reporting.envelope import parse_utc_timestamp
 from reporting.utc_time import format_utc_timestamp
 
 PUBLIC_CACHE_SECONDS = 60
 MAX_STEPS_PER_QUERY = 2500
 SPARKLINE_WINDOWS = 24
+MAX_DISTRIBUTION_RANGE = timedelta(days=400)
+SPEED_BIN_KMH = 5
+NOISE_BIN_DB = 5
 
 public_router = Router(tags=["public"])
 
 
-class CountsQuery(Schema):
+class RangeQuery(Schema):
     range_start: Annotated[datetime, BeforeValidator(parse_utc_timestamp)] = Field(alias="from")
     range_end: Annotated[datetime, BeforeValidator(parse_utc_timestamp)] = Field(alias="to")
+
+    @model_validator(mode="after")
+    def check_range_order(self) -> "RangeQuery":
+        if self.range_end <= self.range_start:
+            raise ValueError("to must be after from")
+        return self
+
+
+class DistributionsQuery(RangeQuery):
+    @model_validator(mode="after")
+    def check_range_length(self) -> "DistributionsQuery":
+        if self.range_end - self.range_start > MAX_DISTRIBUTION_RANGE:
+            raise ValueError(f"at most {MAX_DISTRIBUTION_RANGE.days} days per query")
+        return self
+
+
+class CountsQuery(RangeQuery):
     step: Literal["5m", "1h", "1d"]
 
     @model_validator(mode="after")
     def check_range(self) -> "CountsQuery":
-        if self.range_end <= self.range_start:
-            raise ValueError("to must be after from")
         if (self.range_end - self.range_start).total_seconds() / STEP_SECONDS[self.step] > MAX_STEPS_PER_QUERY:
             raise ValueError(f"at most {MAX_STEPS_PER_QUERY} steps per query")
         return self
@@ -99,11 +123,16 @@ def show_device(request: HttpRequest, device_id: str) -> dict:
     }
 
 
-@public_router.get("/counting_points/{counting_point_id}/counts")
-def show_counts(request: HttpRequest, counting_point_id: int, counts_query: Query[CountsQuery]) -> dict:
+def visible_counting_point(request: HttpRequest, counting_point_id: int) -> CountingPoint:
     counting_point = CountingPoint.objects.select_related("device").filter(id=counting_point_id).first()
     if counting_point is None or not is_counting_point_visible(request.user, counting_point):
         raise not_found()
+    return counting_point
+
+
+@public_router.get("/counting_points/{counting_point_id}/counts")
+def show_counts(request: HttpRequest, counting_point_id: int, counts_query: Query[CountsQuery]) -> dict:
+    counting_point = visible_counting_point(request, counting_point_id)
     range_start, range_end, step_name = counts_query.range_start, counts_query.range_end, counts_query.step
     return {
         "step_s": STEP_SECONDS[step_name],
@@ -114,4 +143,16 @@ def show_counts(request: HttpRequest, counting_point_id: int, counts_query: Quer
             change | {"at": format_utc_timestamp(change["at"])}
             for change in counting_point_changes(counting_point, range_start, range_end)
         ],
+    }
+
+
+@public_router.get("/counting_points/{counting_point_id}/distributions")
+def show_distributions(
+    request: HttpRequest, counting_point_id: int, distributions_query: Query[DistributionsQuery]
+) -> dict:
+    counting_point = visible_counting_point(request, counting_point_id)
+    return {
+        "speed_bin_kmh": SPEED_BIN_KMH,
+        "noise_bin_db": NOISE_BIN_DB,
+        **counting_point_distributions(counting_point, distributions_query.range_start, distributions_query.range_end),
     }
