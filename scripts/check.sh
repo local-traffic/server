@@ -29,11 +29,9 @@ run_step() {
 run_step ruff-check uv run ruff check .
 run_step ruff-format uv run ruff format --check .
 run_step pytest uv run pytest
-run_step spec-coverage uv run python scripts/spec_coverage.py
 run_step website-lint npm --prefix frontend run lint
 run_step website-build npm --prefix frontend run build
 [[ "${1:-}" == "--ui" ]] && run_step website-ui uv run pytest tests/ui -m ui -p no:cacheprovider
-head -n 1 "$CHECK_LOG_DIR/spec-coverage.log" | sed 's/^/      /'
 
 if ((${#failed_step_names[@]})); then
     echo "CHECK FAILED: ${failed_step_names[*]}"

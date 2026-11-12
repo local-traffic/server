@@ -75,7 +75,7 @@ def test_small_move_records_a_change_marker_only(client, paired_device, device_k
 
 
 @pytest.mark.spec("ZONE-CHG-2")
-@pytest.mark.spec("REQ-TRUST-4")
+@pytest.mark.spec("SR-111")
 def test_large_move_needs_a_check_and_drops_verified(client, paired_device, device_key):
     paired_device.badge = Device.Badge.VERIFIED
     paired_device.save()

@@ -14,16 +14,15 @@ rebuildable from `docs/` alone, so every behaviour lives there as a rule with an
   code, in one commit. Decisions with alternatives go to `docs/decisions.md`.
 - `scripts/check.sh` must end with `CHECK PASSED` before a commit.
 - One branch per task from `main`; commit after the check passes; never push or merge, the user does.
-- Ask the user before: non-permissive dependencies, changing `docs/requirements.md`, the report contract in a way
+- Ask the user before: non-permissive dependencies, changing `author: user` nodes in the knowledge graph, the report contract in a way
   that is not additive (`docs/report_api_v1.md`), anything touching real devices.
 
 ## Commands
 ```bash
 uv sync
 scripts/dev.sh start | stop | status | logs | psql   # Postgres in Podman + Django on :8000
-scripts/check.sh                                    # ruff, pytest, spec coverage
+scripts/check.sh                                    # ruff, pytest, website lint and build
 uv run pytest tests/reporting -q                    # needs the Postgres container (dev.sh start)
-uv run python scripts/spec_coverage.py              # rules without a test
 ```
 
 ## Naming (strict)

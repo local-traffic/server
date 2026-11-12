@@ -172,7 +172,7 @@ def test_resent_bucket_is_a_duplicate(client, device_with_zones, device_key):
 
 
 @pytest.mark.spec("RPT-BKT-6")
-@pytest.mark.spec("REQ-TRUST-2")
+@pytest.mark.spec("SR-81")
 def test_bucket_with_other_counts_for_the_same_key_keeps_the_first(client, device_with_zones, device_key):
     post_buckets(client, device_with_zones, device_key, [count_bucket("Main", ZONES_HASH, WINDOW_START)])
     changed_bucket = count_bucket("Main", ZONES_HASH, WINDOW_START, {"in": {"car": 99}})

@@ -55,7 +55,7 @@ def test_owner_lists_own_devices_only(owner_client, paired_device, device_owner)
 
 
 @pytest.mark.spec("WEB-DEV-2")
-@pytest.mark.spec("REQ-DEV-2")
+@pytest.mark.spec("SR-79")
 def test_owner_renames_and_publishes_a_device(owner_client, paired_device):
     patch_response = owner_client.patch(
         f"/api/v1/me/devices/{paired_device.id}",
@@ -78,7 +78,7 @@ def test_empty_device_name_is_invalid(owner_client, paired_device):
 
 
 @pytest.mark.spec("WEB-DEV-3")
-@pytest.mark.spec("REQ-DEV-3")
+@pytest.mark.spec("SR-80")
 def test_owner_deletes_a_device_with_its_data(owner_client, paired_device):
     delete_response = owner_client.delete(f"/api/v1/me/devices/{paired_device.id}")
 
@@ -107,7 +107,7 @@ def test_staff_can_change_any_device(staff_client, paired_device):
 
 
 @pytest.mark.spec("WEB-PAIR-1")
-@pytest.mark.spec("REQ-DEV-1")
+@pytest.mark.spec("SR-78")
 def test_owner_creates_a_pairing_link(owner_client, device_owner, settings):
     settings.PUBLIC_BASE_URL = "https://localtraffic.example"
 
@@ -171,7 +171,7 @@ def test_owner_sees_the_current_zone_set(owner_client, client, paired_device, de
 
 
 @pytest.mark.spec("WEB-ME-2")
-@pytest.mark.spec("REQ-ACC-2")
+@pytest.mark.spec("SR-76")
 def test_deleting_the_account_signs_out_and_deletes_everything(owner_client, paired_device, device_owner):
     delete_response = owner_client.delete("/api/v1/me")
 
@@ -181,7 +181,7 @@ def test_deleting_the_account_signs_out_and_deletes_everything(owner_client, pai
     assert_api_error(owner_client.get("/api/v1/me"), 401, "not_signed_in")
 
 
-@pytest.mark.spec("REQ-ACC-1")
+@pytest.mark.spec("SR-75")
 def test_password_sign_in_is_not_offered(client, device_owner):
     device_owner.set_password("a-strong-password")
     device_owner.save()

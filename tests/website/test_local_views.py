@@ -97,7 +97,7 @@ def test_area_must_be_a_closed_polygon(owner_client, paired_device, bad_area):
 
 
 @pytest.mark.spec("WEB-VIEW-2")
-@pytest.mark.spec("REQ-WEB-3")
+@pytest.mark.spec("SR-87")
 def test_view_shows_public_points_inside_the_area_of_all_owners(client, owner_client, public_points):
     create_view(owner_client)
 

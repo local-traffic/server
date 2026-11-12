@@ -48,7 +48,7 @@ server/
 ├── tests/                 # pytest, mirrors the apps; contract/ holds the shared JSON fixtures
 ├── frontend/              # Vue app (later)
 ├── docs/                  # this specification
-├── scripts/               # check.sh, dev.sh, spec_coverage.py
+├── scripts/               # check.sh, dev.sh
 ├── Containerfile          # Django image (gunicorn)
 ├── manage.py, pyproject.toml, uv.lock
 └── CLAUDE.md              # rules for agents

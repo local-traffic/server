@@ -82,7 +82,7 @@ AUTHENTICATION_BACKENDS = [
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
 
-# REQ-ACC-1: sign-in only through Google / GitHub, the server stores no passwords
+# SR-75: sign-in only through Google / GitHub, the server stores no passwords
 SOCIALACCOUNT_ONLY = True
 ACCOUNT_EMAIL_VERIFICATION = "none"
 SOCIALACCOUNT_STORE_TOKENS = False

@@ -8,11 +8,10 @@
 4. **Refactor** with the suite green.
 5. Repeat until every rule of the step has a passing test.
 
-- **DEV-SPEC-1** `scripts/spec_coverage.py` collects documented rule IDs (bold `**PREFIX-NAME-N**` in `docs/`) and
-  tested rule IDs (`@pytest.mark.spec("...")` in `tests/`), prints the rules without a test, and exits with 1 if a
-  test names an ID that is not documented.
-- **DEV-SPEC-2** `REQ-` rules are not listed as untested: requirements are proven by the detailed rules that
-  implement them.
+- **DEV-SPEC-1** *withdrawn*: `scripts/spec_coverage.py` was removed; traceability between requirements, rules and
+  tests is kept in the knowledge graph of the edge repository (`knowledge_graph/`, `wl coverage`).
+- **DEV-SPEC-2** *withdrawn* together with `requirements.md`; requirements are system requirements (SR) in the
+  knowledge graph.
 
 No production code without a failing test first. A bug gets a failing test before the fix. When a rule turns out
 wrong or incomplete, change the doc first, then the test, then the code, in the same commit.
