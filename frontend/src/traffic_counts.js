@@ -7,13 +7,19 @@ export const COUNT_PERIODS = {
   Month: { step: '1d', spanMs: 30 * DAY_MS }
 }
 
+export const STATISTICS_PERIODS = { '6 hours': { step: '5m', spanMs: 6 * HOUR_MS }, ...COUNT_PERIODS }
+
+// daily steps start at Prague midnight on the server, so the range end only needs to cover the current hour
+const RANGE_ROUNDING_MS = { '5m': 5 * 60 * 1000, '1h': HOUR_MS, '1d': HOUR_MS }
+
 const DIRECTION_KEYS = { line: ['in', 'out'], polygon: ['zone_enter', 'zone_exit'] }
 const DEFAULT_DIRECTION_NAMES = { in: 'in', out: 'out', zone_enter: 'entering', zone_exit: 'leaving' }
 
-export function countsRange(periodName, now = new Date()) {
-  const rangeEnd = new Date(Math.ceil(now.getTime() / HOUR_MS) * HOUR_MS)
-  const rangeStart = new Date(rangeEnd.getTime() - COUNT_PERIODS[periodName].spanMs)
-  return { from: rangeStart.toISOString(), to: rangeEnd.toISOString(), step: COUNT_PERIODS[periodName].step }
+export function countsRange(countPeriod, now = new Date()) {
+  const roundingMs = RANGE_ROUNDING_MS[countPeriod.step]
+  const rangeEnd = new Date(Math.ceil(now.getTime() / roundingMs) * roundingMs)
+  const rangeStart = new Date(rangeEnd.getTime() - countPeriod.spanMs)
+  return { from: rangeStart.toISOString(), to: rangeEnd.toISOString(), step: countPeriod.step }
 }
 
 export function directionsOf(countingPoint) {
@@ -66,3 +72,18 @@ export function formatStepLabel(stepStart, stepName) {
 export function chartSeries(steps, stepSeconds, directionKey) {
   return steps.map((step) => (isStepCounted(step, stepSeconds) ? sumValues(step.counts[directionKey]) : null))
 }
+
+export function stepIndexAt(steps, moment) {
+  const momentMs = Date.parse(moment)
+  return steps.findLastIndex((step) => Date.parse(step.start) <= momentMs)
+}
+
+const ZONE_CHANGE_NAMES = {
+  moved: 'zone moved',
+  moved_a_lot: 'zone moved a lot',
+  flipped: 'direction flipped',
+  classes: 'counted classes changed',
+  frame: 'camera frame changed'
+}
+
+export const describeZoneChange = (zoneChange) => ZONE_CHANGE_NAMES[zoneChange.kind] || zoneChange.kind

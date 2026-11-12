@@ -59,6 +59,7 @@ scripts/check.sh      # ruff check, ruff format --check, pytest, spec coverage r
 | 10 | website (Vue): front page WEB-HOME-*, WEB-SESSION-1, WEB-FILES-1, tested with Playwright | map and camera statistics |
 | 11 | device registration: WEB-PAIR-2, WEB-ME-3, WEB-MENU-*, WEB-GUARD-*, WEB-ACC-*, WEB-MYDEV-*, WEB-ADD-*, WEB-PAIRPG-1, WEB-DEVPG-* | owners add, see and remove devices |
 | 12 | placement editor, merge and split on the device page: WEB-DEVPG-8…12 | owners publish counting points |
+| 13 | device statistics page `/d/<device_id>`: WEB-STAT-* | owners and visitors see every counting point's counts over time |
 | 11 | website: owner pages (`/me`, pairing, placement, merge), device page, local views | |
 
 ## Conventions

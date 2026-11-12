@@ -18,6 +18,9 @@
         <div v-else class="device-title">
           <h1>{{ device.name }}</h1>
           <Button label="Rename" icon="pi pi-pencil" size="small" severity="secondary" text @click="startRenaming" />
+          <RouterLink class="statistics-link" :to="`/d/${device.id}`">
+            <i class="pi pi-chart-bar" /> Statistics
+          </RouterLink>
         </div>
       </header>
 
@@ -148,6 +151,7 @@ onMounted(loadDevice)
 <style scoped>
 .device-title, .rename-form { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .rename-error { width: 100%; color: var(--direction-out); }
+.statistics-link { color: var(--signal-amber); display: inline-flex; align-items: center; gap: 0.35rem; }
 .device-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; color: var(--lane-muted); }
 .public-switch-field { display: inline-flex; align-items: center; gap: 0.5rem; }
 .confirm-dialog { width: min(32rem, calc(100vw - 2rem)); }

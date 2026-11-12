@@ -185,11 +185,36 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 - **WEB-DEVPG-12** A counting point with more than one zone lists its zones (name, from, until); each has *Split
   off* (`POST me/zones/{id}/split`), after which the list reloads.
 
+### Device statistics `/d/<device_id>`
+```
+┌ Kodaňská camera  [verified]  last report 3 minutes ago       [6 hours|Day|Week|Month] ┐
+│ ┌ Main Crossing ──────────────── 97 % counted ┐                                        │
+│ │ 41 towards centre   ▁▃█▅▂ ▁▃█▆▂  ┆moved     │   one card per counting point          │
+│ │ 30 out of town      car 60 · bicycle 11     │                                        │
+│ └─────────────────────────────────────────────┘                                        │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
+- **WEB-STAT-1** The page reads `devices/{id}` (WEB-PUB-1): device name, badge, last report (relative time). A `404`
+  shows "Device not found" with a link to the map. Visitors see the public counting points, the owner and staff all
+  of the device's points, also unplaced and ended ones.
+- **WEB-STAT-2** Periods for all cards at once: *6 hours* (`5m` steps), *Day*, *Week*, *Month* (as WEB-HOME-3); default
+  *Day*. The range ends at the end of the step containing now.
+- **WEB-STAT-3** One card per counting point: name, *ended <date>* when ended, share of the time counted, totals per
+  direction with the direction labels, totals per class, a bar chart per direction. Steps counted less than half
+  the time are not drawn and shaded as gaps (WEB-CNT-1).
+- **WEB-STAT-4** Each change of the point's zones in the range (`changes`, WEB-CNT-4) is a dashed vertical line in the
+  chart at its step, labelled with its kind, and listed under the chart with its time ("zone moved at Thu 14:05").
+- **WEB-STAT-5** The counts reload every 60 s while the page is open, so new buckets appear without a reload.
+- **WEB-STAT-6** Without counting points the page says "No counting points yet: the device has not reported its
+  zones."
+- **WEB-STAT-7** Links to the page: *Statistics* on the owner's device page (WEB-DEVPG-1) and *All counting points of
+  this camera* in the camera panel of the front page (WEB-HOME-3).
+
 ### Other pages
 | route | content |
 |---|---|
 | `/` | map, public counting points as arrow pairs on the road, sparkline popup per point |
-| `/d/<device_id>` | device page: badge, graphs per counting point and direction (day / week / month), gaps as gaps, change markers |
+| `/d/<device_id>` | device statistics, WEB-STAT-* |
 | `/<slug>` | local view: map limited to the area, its counting points, summed graphs |
 | `/pair/<code>` | pairing link page, WEB-PAIRPG-1 |
 | `/login` | sign in with Google or GitHub |

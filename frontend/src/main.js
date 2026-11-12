@@ -15,6 +15,7 @@ import { isOwnerPagePath, signInPathReturningTo } from './api'
 import { loadSession } from './session'
 import AccountPage from './views/AccountPage.vue'
 import DevicePage from './views/DevicePage.vue'
+import DeviceStatisticsPage from './views/DeviceStatisticsPage.vue'
 import FrontPage from './views/FrontPage.vue'
 import MyDevicesPage from './views/MyDevicesPage.vue'
 import PairingLinkPage from './views/PairingLinkPage.vue'
@@ -34,6 +35,7 @@ const router = createRouter({
     { path: '/', component: FrontPage },
     { path: '/login', component: FrontPage },
     { path: '/pair/:pairingCode', component: PairingLinkPage },
+    { path: '/d/:deviceId', component: DeviceStatisticsPage },
     { path: '/me', component: MyDevicesPage },
     { path: '/me/account', component: AccountPage },
     { path: '/me/devices/:deviceId', component: DevicePage }
