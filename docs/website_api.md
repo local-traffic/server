@@ -88,6 +88,8 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
   *Month* (30 days, `1d`). Steps counted less than half the time are not drawn and shaded as gaps. The map flies to
   the camera; *Close* removes `?point`.
 - **WEB-HOME-4** Without public cameras the map says so.
+- **WEB-HOME-5** Under the counts the camera panel shows the *Speed* and *Noise level* histograms of the selected
+  period, as on the statistics page (WEB-STAT-8): only when measured.
 
 ### Sign-in (django-allauth headless, Google and GitHub)
 - **WEB-SIGNIN-1** *Continue with …* posts to `/_allauth/browser/v1/auth/provider/redirect`; the provider sends the

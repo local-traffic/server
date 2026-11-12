@@ -57,5 +57,5 @@ const chartData = computed(() => ({
 figcaption { display: flex; align-items: baseline; gap: 0.75rem; }
 .distribution-title { font-weight: 600; color: var(--lane-white); }
 .distribution-measured { color: var(--lane-muted); font-size: 0.85rem; }
-.distribution-canvas { position: relative; height: 13rem; }
+.distribution-canvas { position: relative; height: var(--distribution-chart-height, 13rem); }
 </style>

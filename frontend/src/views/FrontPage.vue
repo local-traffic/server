@@ -56,7 +56,7 @@ onMounted(async () => {
 
 <style scoped>
 .front-page { height: 100%; display: grid; grid-template-rows: 1fr; }
-.front-page.has-camera-panel { grid-template-rows: minmax(16rem, 1fr) minmax(20rem, 42%); }
+.front-page.has-camera-panel { grid-template-rows: minmax(16rem, 1fr) minmax(20rem, 55%); }
 .map-area { position: relative; min-height: 0; }
 .panel-area { min-height: 0; }
 .no-cameras {

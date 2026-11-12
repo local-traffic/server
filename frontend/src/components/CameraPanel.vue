@@ -18,7 +18,8 @@
     <p v-if="loadError" class="camera-panel-error">
       Counts could not be loaded.
     </p>
-    <CountsSummary v-else-if="counts" :counting-point="countingPoint" :counts="counts" :step-name="COUNT_PERIODS[periodName].step" />
+    <CountsSummary v-else-if="counts" class="camera-panel-counts" :counting-point="countingPoint" :counts="counts" :step-name="COUNT_PERIODS[periodName].step" />
+    <DistributionCharts :counting-point="countingPoint" :count-period="COUNT_PERIODS[periodName]" />
     <RouterLink class="camera-panel-device-link" :to="`/d/${countingPoint.device_id}`">
       All counting points of this camera
     </RouterLink>
@@ -31,6 +32,7 @@ import Button from 'primevue/button'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 import CountsSummary from './CountsSummary.vue'
+import DistributionCharts from './DistributionCharts.vue'
 import { fetchJson } from '../api'
 import { BADGE_LABELS, BADGE_SEVERITIES } from '../device_states'
 import { COUNT_PERIODS, countsRange, observedShare } from '../traffic_counts'
@@ -67,11 +69,14 @@ watch(() => [props.countingPoint.id, periodName.value], loadCounts, { immediate:
   background: var(--asphalt-raised);
   border-top: 3px solid var(--signal-amber);
   overflow: auto;
+  --distribution-chart-height: 8.5rem;
 }
 .camera-panel-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .camera-panel-header h2 { font-size: 1.5rem; }
 .camera-panel-meta { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.35rem; color: var(--lane-muted); font-size: 0.85rem; }
 .camera-panel-actions { display: flex; align-items: center; gap: 0.5rem; }
+/* the panel scrolls, so the counts keep their height instead of shrinking under the histograms */
+.camera-panel .camera-panel-counts { flex: none; }
 .camera-panel-device-link { color: var(--signal-amber); font-size: 0.9rem; align-self: flex-start; }
 .camera-panel-error { color: var(--direction-out); }
 @media (max-width: 720px) {

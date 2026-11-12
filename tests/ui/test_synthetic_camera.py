@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+from devices.models import Device
 from devices.pairing_codes import create_pairing_code
 from tests.synthetic_camera import ZONE_NAME, SyntheticCamera
 from tests.ui.conftest import report_public_camera, sign_in_browser
@@ -51,3 +52,22 @@ def test_camera_without_measurements_shows_no_histograms(website, client, paired
     expect(card.locator("canvas")).to_have_count(1)
     expect(card.get_by_test_id("speed-histogram")).to_have_count(0)
     expect(card.get_by_test_id("noise-histogram")).to_have_count(0)
+
+
+@pytest.mark.spec("WEB-HOME-5")
+def test_camera_panel_under_the_map_shows_speed_and_noise(website, synthetic_camera):
+    device = Device.objects.get(id=synthetic_camera.device_id)
+    device.is_public = True
+    device.save()
+    counting_point = device.counting_points.get()
+    counting_point.lat, counting_point.lon, counting_point.in_bearing_deg = KODANSKA["lat"], KODANSKA["lon"], 90
+    counting_point.save()
+
+    website.goto(f"{website.base_url}/?point={counting_point.id}")
+
+    camera_panel = website.get_by_test_id("camera-panel")
+    expect(camera_panel.get_by_test_id("speed-histogram").locator("canvas")).to_be_visible()
+    expect(camera_panel.get_by_test_id("noise-histogram").locator("canvas")).to_be_visible()
+    website.wait_for_timeout(500)
+    website.screenshot(path=SCREENSHOT_DIR / "synthetic-camera-map-panel.png", full_page=True)
+    assert website.console_errors == []
