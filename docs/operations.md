@@ -42,5 +42,6 @@ Same image. Caddy in front (HTTPS, built website, proxy to gunicorn), Django and
 under systemd, Postgres published on localhost only, nightly `pg_dump` copied off the machine, deployment with
 pyinfra. Privacy policy and terms before the site is public.
 
-Behind Caddy, Django sees the proxy's address: the `pair` rate limit (PAIR-RATE-1) must then use the client
+Behind Caddy, Django sees plain HTTP: it takes the scheme from `X-Forwarded-Proto` (WEB-SIGNIN-7), otherwise
+sign-in fails the CSRF origin check and sends `http://` callback URLs. Django also sees the proxy's address: the `pair` rate limit (PAIR-RATE-1) must then use the client
 address Caddy forwards (`X-Forwarded-For`, trusted only from the proxy), otherwise all devices share one limit.

@@ -2,6 +2,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from django.contrib.auth.models import User
+from django.test import Client
 
 GITHUB_USER = {"id": 101, "login": "jana-n", "name": "Jana Nováková", "email": None}
 GITHUB_EMAILS = [{"email": "jana@example.org", "primary": True, "verified": True}]
@@ -219,3 +220,25 @@ def test_unverified_github_email_never_signs_into_an_existing_account(client, db
     signed_in_account_id = int(client.session["_auth_user_id"]) if "_auth_user_id" in client.session else None
     assert signed_in_account_id != google_account.id
     assert not google_account.socialaccount_set.filter(provider="github").exists()
+
+
+PROXIED_SITE_HOST = "localtraffic.example"
+
+
+@pytest.mark.spec("WEB-SIGNIN-7")
+def test_sign_in_behind_the_https_proxy_passes_csrf_and_gets_an_https_callback(db, configured_providers, settings):
+    settings.ALLOWED_HOSTS = [PROXIED_SITE_HOST]
+    browser_behind_proxy = Client(enforce_csrf_checks=True, HTTP_HOST=PROXIED_SITE_HOST, HTTP_X_FORWARDED_PROTO="https")
+    csrf_token = browser_behind_proxy.get("/api/v1/session").cookies["csrftoken"].value
+
+    redirect_response = browser_behind_proxy.post(
+        "/_allauth/browser/v1/auth/provider/redirect",
+        {"provider": "google", "process": "login", "callback_url": "/", "csrfmiddlewaretoken": csrf_token},
+        HTTP_ORIGIN=f"https://{PROXIED_SITE_HOST}",
+    )
+
+    assert redirect_response.status_code == 302
+    authorize_url = urlparse(redirect_response["Location"])
+    assert parse_qs(authorize_url.query)["redirect_uri"] == [
+        f"https://{PROXIED_SITE_HOST}/accounts/google/login/callback/"
+    ]

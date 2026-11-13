@@ -118,6 +118,8 @@ SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+# WEB-SIGNIN-7: Caddy terminates TLS; trusted because only Caddy reaches gunicorn (localhost only)
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # RPT-VER-1: report format majors still accepted but deprecated, e.g. {"report/1"} once v2 ships
 DEPRECATED_REPORT_FORMATS: set[str] = set()

@@ -108,6 +108,9 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 - **WEB-SIGNIN-5** `callback_url` pointing to another site is refused (redirect to `/login` with an error).
 - **WEB-SIGNIN-6** Only providers with a client id in the environment are offered and can be started; without any,
   the sign-in menu says sign-in is not set up.
+- **WEB-SIGNIN-7** Behind the HTTPS proxy (Caddy terminates TLS and sends `X-Forwarded-Proto: https`), the request
+  counts as HTTPS: sign-in started from the site's `https://` origin passes the CSRF origin check, and the provider
+  gets an `https://` callback URL. The header is trusted because only Caddy reaches gunicorn (localhost only).
 
 ### Account menu
 - **WEB-MENU-1** Signed in, the top bar shows the link *My devices* (`/me`) next to *Map*, and the display name opens
