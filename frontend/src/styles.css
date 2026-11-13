@@ -1,6 +1,8 @@
 :root {
   --asphalt: #14171b;
   --asphalt-raised: #1d2228;
+  --counts-totals-width: 18rem;
+  --counts-column-gap: 1.5rem;
   --asphalt-line: #2c333b;
   --lane-white: #ecebe4;
   --lane-muted: #9aa1a8;

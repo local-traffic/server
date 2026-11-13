@@ -15,6 +15,7 @@ pytestmark = pytest.mark.ui
 
 SCREENSHOT_DIR = Path(__file__).parents[2] / "test_results" / "ui"
 HISTORY_HOURS = 6
+MAX_CONTENT_WIDTH_PX = 64 * 16
 
 
 @pytest.fixture
@@ -69,5 +70,13 @@ def test_camera_panel_under_the_map_shows_speed_and_noise(website, synthetic_cam
     expect(camera_panel.get_by_test_id("speed-histogram").locator("canvas")).to_be_visible()
     expect(camera_panel.get_by_test_id("noise-histogram").locator("canvas")).to_be_visible()
     website.wait_for_timeout(500)
+    counts_chart_box = camera_panel.get_by_test_id("counts-chart").bounding_box()
+    speed_histogram_box = camera_panel.get_by_test_id("speed-histogram").bounding_box()
+    noise_histogram_box = camera_panel.get_by_test_id("noise-histogram").bounding_box()
+    assert abs(speed_histogram_box["x"] - counts_chart_box["x"]) <= 1
+    histograms_right_edge = noise_histogram_box["x"] + noise_histogram_box["width"]
+    assert abs(histograms_right_edge - (counts_chart_box["x"] + counts_chart_box["width"])) <= 1
+    panel_header_box = camera_panel.locator(".camera-panel-header").bounding_box()
+    assert panel_header_box["width"] <= MAX_CONTENT_WIDTH_PX
     website.screenshot(path=SCREENSHOT_DIR / "synthetic-camera-map-panel.png", full_page=True)
     assert website.console_errors == []

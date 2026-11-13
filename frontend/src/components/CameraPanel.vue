@@ -65,7 +65,7 @@ watch(() => [props.countingPoint.id, periodName.value], loadCounts, { immediate:
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding: 1rem 1.5rem 1.25rem;
+  padding: 1.25rem max(2.5rem, calc((100% - 64rem) / 2)) 1.25rem;
   background: var(--asphalt-raised);
   border-top: 3px solid var(--signal-amber);
   overflow: auto;
@@ -80,6 +80,7 @@ watch(() => [props.countingPoint.id, periodName.value], loadCounts, { immediate:
 .camera-panel-device-link { color: var(--signal-amber); font-size: 0.9rem; align-self: flex-start; }
 .camera-panel-error { color: var(--direction-out); }
 @media (max-width: 720px) {
+  .camera-panel { padding-inline: 1rem; }
   .camera-panel-header { flex-direction: column; }
 }
 </style>

@@ -48,8 +48,16 @@ watch(() => [props.countingPoint.id, props.countPeriod, props.reloadCount], load
 </script>
 
 <style scoped>
-.distributions { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; padding-top: 1rem; border-top: 1px solid #2c333b; }
+/* the histograms sit under the counts chart, not under the totals */
+.distributions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--counts-column-gap);
+  margin-left: calc(var(--counts-totals-width) + var(--counts-column-gap));
+  padding-top: 1rem;
+  border-top: 1px solid #2c333b;
+}
 @media (max-width: 720px) {
-  .distributions { grid-template-columns: 1fr; }
+  .distributions { grid-template-columns: 1fr; margin-left: 0; }
 }
 </style>

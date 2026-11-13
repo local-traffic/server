@@ -18,7 +18,7 @@
       </table>
     </div>
     <div class="counts-chart-column">
-      <div class="counts-chart">
+      <div class="counts-chart" data-testid="counts-chart">
         <Bar :data="chartData" :options="CHART_OPTIONS" :plugins="[notCountedShading, zoneChangeMarkers]" />
       </div>
       <ul v-if="counts.changes.length" class="zone-changes" data-testid="zone-changes">
@@ -132,7 +132,7 @@ const chartData = computed(() => ({
 </script>
 
 <style scoped>
-.counts-summary { display: grid; grid-template-columns: minmax(14rem, 18rem) 1fr; gap: 1.5rem; flex: 1; min-height: 12rem; }
+.counts-summary { display: grid; grid-template-columns: var(--counts-totals-width) 1fr; gap: var(--counts-column-gap); flex: 1; min-height: 12rem; }
 .direction-totals { display: flex; flex-direction: column; gap: 0.75rem; }
 .direction-total { display: flex; align-items: baseline; gap: 0.6rem; padding-left: 0.75rem; border-left: 4px solid; }
 .direction-total.is-in { border-color: var(--direction-in); }

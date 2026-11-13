@@ -89,7 +89,8 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
   the camera; *Close* removes `?point`.
 - **WEB-HOME-4** Without public cameras the map says so.
 - **WEB-HOME-5** Under the counts the camera panel shows the *Speed* and *Noise level* histograms of the selected
-  period, as on the statistics page (WEB-STAT-8): only when measured.
+  period, as on the statistics page (WEB-STAT-8): only when measured. The histograms line up with the counts chart
+  above them (not under the totals), and the panel content is at most 64rem wide, centred, like the owner pages.
 
 ### Sign-in (django-allauth headless, Google and GitHub)
 - **WEB-SIGNIN-1** *Continue with …* posts to `/_allauth/browser/v1/auth/provider/redirect`; the provider sends the
