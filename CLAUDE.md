@@ -4,14 +4,17 @@ Server for localtraffic.live: devices (the `local-traffic` edge app on Raspberry
 the website publishes them. Django + Django Ninja + PostgreSQL (Podman), Vue website later.
 
 ## Start here
-`docs/README.md` is the specification and the source of truth. Read it before changing behaviour. The code must be
-rebuildable from `docs/` alone, so every behaviour lives there as a rule with an ID.
+Requirements, designs and decisions live in the knowledge graph of the edge repository (`../knowledge_graph/`,
+`wl outline`, `wl where <file>`); the code is the source of truth for how things work. `docs/` still holds the
+rule-ID specs (`report_api_v1.md`, `pairing.md`, `zone_lifecycle.md`, `website_api.md`) until they move into SR
+nodes, and the runbooks. Read `docs/README.md` before changing behaviour.
 
 ## Rules for every change
 - **TDD, no exceptions:** failing test first, watch it fail for the right reason, minimal code, whole suite green,
-  refactor. Every test names its rule: `@pytest.mark.spec("RPT-BKT-6")`. Details in `docs/development.md`.
-- **Docs first:** new or changed behaviour → change the rule in `docs/` (new ID, never renumber), then test, then
-  code, in one commit. Decisions with alternatives go to `docs/decisions.md`.
+  refactor. Every test names its requirement: `@pytest.mark.spec("SR-90")`, or a rule still in `docs/`
+  (`"RPT-BKT-6"`). Details in `docs/development.md`.
+- **Requirement first:** new or changed behaviour → add or change the SR node in the knowledge graph (or the rule
+  still in `docs/`), then test, then code. Decisions with rejected alternatives are DEC nodes in the graph.
 - `scripts/check.sh` must end with `CHECK PASSED` before a commit.
 - One branch per task from `main`; commit after the check passes; never push or merge, the user does.
 - Ask the user before: non-permissive dependencies, changing `author: user` nodes in the knowledge graph, the report contract in a way

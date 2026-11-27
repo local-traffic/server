@@ -33,7 +33,7 @@ def pair_with(client, pairing_code: str, device_key: SimulatedDeviceKey):
 
 
 @pytest.mark.spec("PAIR-DEL-1")
-@pytest.mark.spec("DATA-DEL-1")
+@pytest.mark.spec("SR-90")
 def test_deleting_a_device_deletes_all_its_data_and_leaves_a_tombstone(reporting_device):
     device_id, public_key = reporting_device.id, bytes(reporting_device.public_key)
 
@@ -64,7 +64,7 @@ def test_blocking_revokes_the_key_and_keeps_the_data(reporting_device):
     assert CountBucket.objects.count() == 1
 
 
-@pytest.mark.spec("DATA-DEL-2")
+@pytest.mark.spec("SR-76")
 def test_deleting_an_account_deletes_its_devices_codes_and_tombstones_the_keys(reporting_device, device_owner):
     create_pairing_code(device_owner)
     device_id = reporting_device.id
@@ -120,7 +120,7 @@ def test_blocked_device_cannot_replace_its_key(client, reporting_device, device_
     assert reporting_device.status == Device.Status.BLOCKED
 
 
-@pytest.mark.spec("DATA-APP-1")
+@pytest.mark.spec("SR-81")
 def test_stored_buckets_and_requests_cannot_be_updated(reporting_device):
     stored_bucket = CountBucket.objects.get()
     stored_bucket.counts = {"in": {"car": 1000}}

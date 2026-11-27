@@ -51,7 +51,7 @@ scripts/check.sh      # ruff check, ruff format --check, pytest, spec coverage r
 | 2 | RPT-SIG-*, RPT-ENC-*, RPT-ENV-*, RPT-ERR-*, PAIR-CODE-*, PAIR-REQ-*, PAIR-RATE-1 | devices can pair |
 | 3 | RPT-ZON-*, ZONE-NEW/END/TYPE/SAME/CHG/GEO-* | zone sets and lifecycle |
 | 4 | RPT-BKT-*, ZONE-RES-1, RPT-LOG-* | buckets stored; the edge can report end to end |
-| 5 | RPT-SNP-*, PAIR-UNP-*, PAIR-DEL-1, PAIR-BLK-1, PAIR-RPL-*, DATA-* | snapshots, removal, cascades |
+| 5 | RPT-SNP-*, PAIR-UNP-*, PAIR-DEL-1, PAIR-BLK-1, PAIR-RPL-*, SR-76, SR-81, SR-90 | snapshots, removal, cascades |
 | 6 | accounts (allauth headless), `me/devices`, pairing codes, placement, merge (ZONE-PLC/MRG/VIS-*, WEB-AUTH-*) | owner API |
 | 7 | public API: map, counts, sparklines (WEB-CNT-1, WEB-CACHE-1, ZONE-RES-2) | public data |
 | 8 | local views (WEB-VIEW-*) | |

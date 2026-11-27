@@ -16,7 +16,7 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
 | `GET counting_points/{id}/distributions?from&to` | public if the point is public, else owner / staff | **WEB-DIST-1** `{speed_bin_kmh: 5, noise_bin_db: 5, speeds: {in: [n, …], out: […]}, noise_levels: {…}}`, see WEB-DIST-* |
 | `GET views/{slug}` | public | local view: title, area, public counting points inside the area |
 | `GET me` | signed in | **WEB-ME-1** `{id, display_name, providers}`; display name as `owner_name` in PAIR-REQ-6. **WEB-ME-3** also `created_at` (account creation), `sign_in_accounts: [{provider, email}]` (email of the linked provider account or `null`), `device_count`, `local_view_count` |
-| `DELETE me` | signed in | **WEB-ME-2** delete the account (DATA-DEL-2), sign out, `204` |
+| `DELETE me` | signed in | **WEB-ME-2** delete the account (SR-76), sign out, `204` |
 | `GET me/devices` | owner | **WEB-DEV-1** `{devices: [{id, name, status, badge, is_public, last_report_at, software_version}]}`, own devices only (staff: all) |
 | `PATCH me/devices/{id}` | owner | **WEB-DEV-2** `name` (1–100 characters), `is_public`; answers the device |
 | `DELETE me/devices/{id}` | owner | **WEB-DEV-3** delete with all data (PAIR-DEL-1), `204` |
@@ -50,7 +50,7 @@ with `401 not_signed_in`, `403 forbidden`, `404 not_found`, `409 <reason>`, `422
   histogram in the range are left out, so `{}` means "not measured".
 - **WEB-DIST-2** `from` and `to` as WEB-CNT-3, at most 400 days apart; otherwise `422 invalid_field`.
 - **WEB-VIEW-1** Creating a local view requires owning at least one device; `403 forbidden` otherwise. Slug rules
-  DATA-SLUG-1; taken slug → `409 slug_taken`.
+  SR-133; taken slug → `409 slug_taken`.
 - **WEB-VIEW-2** A local view lists the public counting points whose position is inside its area (point in
   polygon, ray casting over the outer ring).
 - **WEB-VIEW-3** `area` is a GeoJSON `Polygon` with exactly one closed ring (first position = last) of 4–500

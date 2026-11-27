@@ -73,7 +73,7 @@ def test_taken_slug_is_refused(owner_client, paired_device):
     assert view_response.json()["error"] == "slug_taken"
 
 
-@pytest.mark.spec("DATA-SLUG-1")
+@pytest.mark.spec("SR-133")
 @pytest.mark.parametrize("bad_slug", ["ab", "Kodanska", "kodanska group", "admin", "me", "api", "x" * 61, "-a-b"])
 def test_slug_rules(owner_client, paired_device, bad_slug):
     view_response = create_view(owner_client, slug=bad_slug)
