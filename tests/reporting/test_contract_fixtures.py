@@ -17,7 +17,7 @@ def load_contract_body(contract_name: str, **placeholder_values) -> bytes:
     return contract_text.encode()
 
 
-@pytest.mark.spec("DEV-CONTRACT-1")
+@pytest.mark.spec("SR-68")
 def test_contract_bodies_are_accepted_in_order(client, device_owner, device_key):
     with time_machine.travel("2026-11-05T14:31:08Z", tick=False):
         pair_body = load_contract_body(

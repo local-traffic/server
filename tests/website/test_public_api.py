@@ -48,7 +48,7 @@ def fetch_counts(api_client, point_id: int, **query):
     return api_client.get(f"/api/v1/counting_points/{point_id}/counts", query)
 
 
-@pytest.mark.spec("ZONE-VIS-1")
+@pytest.mark.spec("SR-88")
 def test_map_shows_placed_points_of_public_devices(client, public_device):
     map_points = client.get("/api/v1/map/counting_points").json()["counting_points"]
 
@@ -69,7 +69,7 @@ def test_map_shows_placed_points_of_public_devices(client, public_device):
     }
 
 
-@pytest.mark.spec("ZONE-VIS-1")
+@pytest.mark.spec("SR-88")
 @pytest.mark.parametrize("hiding_change", ["private", "unplaced", "needs_check"])
 def test_map_hides_points_that_are_not_public(client, public_device, hiding_change):
     main_point = Zone.objects.get(name="Main").counting_point
@@ -88,8 +88,8 @@ def test_map_hides_points_that_are_not_public(client, public_device, hiding_chan
     assert "Main" not in map_names
 
 
-@pytest.mark.spec("PAIR-BLK-1")
-@pytest.mark.spec("WEB-AUTH-1")
+@pytest.mark.spec("SR-66")
+@pytest.mark.spec("SR-91")
 def test_blocked_device_disappears_from_every_public_endpoint(client, public_device):
     public_device.block()
 
@@ -98,7 +98,7 @@ def test_blocked_device_disappears_from_every_public_endpoint(client, public_dev
     assert fetch_counts(client, main_point_id()).status_code == 404
 
 
-@pytest.mark.spec("WEB-AUTH-1")
+@pytest.mark.spec("SR-91")
 def test_private_device_looks_missing_to_visitors(client, public_device):
     public_device.is_public = False
     public_device.save()
@@ -107,7 +107,7 @@ def test_private_device_looks_missing_to_visitors(client, public_device):
     assert fetch_counts(client, main_point_id()).status_code == 404
 
 
-@pytest.mark.spec("WEB-AUTH-1")
+@pytest.mark.spec("SR-91")
 def test_owner_sees_the_private_device_page_and_counts(owner_client, public_device):
     public_device.is_public = False
     public_device.save()
@@ -116,7 +116,7 @@ def test_owner_sees_the_private_device_page_and_counts(owner_client, public_devi
     assert fetch_counts(owner_client, main_point_id()).status_code == 200
 
 
-@pytest.mark.spec("WEB-PUB-1")
+@pytest.mark.spec("SR-85")
 def test_device_page_lists_only_public_points_to_visitors(client, owner_client, public_device):
     area_point = Zone.objects.get(name="Area").counting_point
     area_point.lat = None
@@ -131,7 +131,7 @@ def test_device_page_lists_only_public_points_to_visitors(client, owner_client, 
     assert {point["name"] for point in owner_view["counting_points"]} == {"Main", "Area"}
 
 
-@pytest.mark.spec("WEB-CNT-1")
+@pytest.mark.spec("SR-86")
 def test_counts_are_summed_to_steps_with_observed_time(client, public_device, device_key):
     report_buckets(
         client,
@@ -156,7 +156,7 @@ def test_counts_are_summed_to_steps_with_observed_time(client, public_device, de
     assert counts_answer["step_s"] == 3600
 
 
-@pytest.mark.spec("WEB-CNT-1")
+@pytest.mark.spec("SR-86")
 def test_steps_without_buckets_are_listed_as_not_observed(client, public_device, device_key):
     report_buckets(client, public_device, device_key, ZONES, {("Main", "2026-11-05T14:05:00Z"): ({}, 300)})
 
@@ -169,7 +169,7 @@ def test_steps_without_buckets_are_listed_as_not_observed(client, public_device,
     ]
 
 
-@pytest.mark.spec("WEB-CNT-2")
+@pytest.mark.spec("SR-86")
 def test_daily_steps_follow_prague_midnight(client, public_device, device_key):
     with time_machine.travel("2026-11-07T00:00:00Z", tick=False):
         report_buckets(
@@ -192,7 +192,7 @@ def test_daily_steps_follow_prague_midnight(client, public_device, device_key):
     ]
 
 
-@pytest.mark.spec("WEB-CNT-3")
+@pytest.mark.spec("SR-86")
 @pytest.mark.parametrize(
     "bad_query",
     [
@@ -210,7 +210,7 @@ def test_invalid_count_query_is_rejected(client, public_device, bad_query):
     assert counts_response.json()["error"] == "invalid_field"
 
 
-@pytest.mark.spec("ZONE-RES-2")
+@pytest.mark.spec("SR-86")
 def test_merged_point_sums_both_zones_and_caps_observed_time(client, owner_client, public_device, device_key):
     report_buckets(
         client, public_device, device_key, ZONES, {("Main", "2026-11-05T14:10:00Z"): ({"in": {"car": 2}}, 180)}
@@ -235,7 +235,7 @@ def test_merged_point_sums_both_zones_and_caps_observed_time(client, owner_clien
     assert counts_steps[-1] == {"start": "2026-11-05T14:10:00.000Z", "counts": {"in": {"car": 3}}, "observed_s": 300}
 
 
-@pytest.mark.spec("WEB-CNT-4")
+@pytest.mark.spec("SR-86")
 def test_counts_list_the_zone_changes_in_range(client, owner_client, public_device, device_key):
     moved_zones = [line_zone("Main", geometry=((0.2, 0.8), (0.8, 0.8))), polygon_zone("Area")]
     post_zone_set(client, public_device, device_key, moved_zones, "2026-11-05T14:30:00Z")
@@ -245,7 +245,7 @@ def test_counts_list_the_zone_changes_in_range(client, owner_client, public_devi
     assert change_markers == [{"at": "2026-11-05T14:30:00.000Z", "kind": "moved_a_lot"}]
 
 
-@pytest.mark.spec("WEB-SPARK-1")
+@pytest.mark.spec("SR-84")
 def test_sparklines_cover_the_last_two_hours_per_public_point(client, public_device, device_key):
     report_buckets(
         client,
@@ -265,7 +265,7 @@ def test_sparklines_cover_the_last_two_hours_per_public_point(client, public_dev
     assert main_sparkline[-2] == {"start": "2026-11-05T15:50:00.000Z", "totals": {"in": 3, "out": 1}, "observed_s": 300}
 
 
-@pytest.mark.spec("WEB-CACHE-1")
+@pytest.mark.spec("SR-84")
 def test_map_answers_are_cached_for_a_minute(client, public_device):
     client.get("/api/v1/map/counting_points")
     public_device.is_public = False
@@ -290,7 +290,7 @@ def report_measured_buckets(client, device, device_key, histograms_by_start: dic
     assert post_buckets(client, device, device_key, buckets).status_code == 200
 
 
-@pytest.mark.spec("WEB-DIST-1")
+@pytest.mark.spec("SR-134")
 def test_distributions_sum_windows_and_classes_per_key(client, public_device, device_key):
     report_measured_buckets(
         client,
@@ -317,7 +317,7 @@ def test_distributions_sum_windows_and_classes_per_key(client, public_device, de
     }
 
 
-@pytest.mark.spec("WEB-DIST-1")
+@pytest.mark.spec("SR-134")
 def test_distributions_without_measurements_are_empty(client, public_device, device_key):
     report_measured_buckets(client, public_device, device_key, {"2026-11-05T14:00:00Z": {}})
 
@@ -327,7 +327,7 @@ def test_distributions_without_measurements_are_empty(client, public_device, dev
     assert distributions["noise_levels"] == {}
 
 
-@pytest.mark.spec("WEB-AUTH-1")
+@pytest.mark.spec("SR-91")
 def test_distributions_of_a_private_device_look_missing(client, owner_client, public_device):
     public_device.is_public = False
     public_device.save()
@@ -336,7 +336,7 @@ def test_distributions_of_a_private_device_look_missing(client, owner_client, pu
     assert fetch_distributions(owner_client, main_point_id()).status_code == 200
 
 
-@pytest.mark.spec("WEB-DIST-2")
+@pytest.mark.spec("SR-134")
 @pytest.mark.parametrize(
     "bad_query",
     [{"from": "2026-11-05"}, {"to": "2026-11-05T13:00:00Z"}, {"from": "2025-10-01T00:00:00Z"}],

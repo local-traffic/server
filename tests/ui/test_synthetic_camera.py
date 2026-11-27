@@ -27,8 +27,9 @@ def synthetic_camera(live_server, device_owner, transactional_db) -> SyntheticCa
     return camera
 
 
-@pytest.mark.spec("WEB-STAT-8")
-@pytest.mark.spec("RPT-BKT-10")
+@pytest.mark.spec("SR-134")
+@pytest.mark.spec("SR-70")
+@pytest.mark.spec("SR-71")
 def test_synthetic_camera_shows_speed_and_noise_histograms(website, client, device_owner, synthetic_camera):
     sign_in_browser(website, client, device_owner)
     open_statistics(website, synthetic_camera.device_id)
@@ -44,7 +45,7 @@ def test_synthetic_camera_shows_speed_and_noise_histograms(website, client, devi
     assert website.console_errors == []
 
 
-@pytest.mark.spec("WEB-STAT-8")
+@pytest.mark.spec("SR-134")
 def test_camera_without_measurements_shows_no_histograms(website, client, paired_device, device_key, transactional_db):
     report_public_camera(client, paired_device, device_key, "Kodaňská", KODANSKA, CAMERA_COUNTS)
     open_statistics(website, paired_device.id)
@@ -55,7 +56,7 @@ def test_camera_without_measurements_shows_no_histograms(website, client, paired
     expect(card.get_by_test_id("noise-histogram")).to_have_count(0)
 
 
-@pytest.mark.spec("WEB-HOME-5")
+@pytest.mark.spec("SR-134")
 def test_camera_panel_under_the_map_shows_speed_and_noise(website, synthetic_camera):
     device = Device.objects.get(id=synthetic_camera.device_id)
     device.is_public = True

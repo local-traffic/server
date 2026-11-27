@@ -32,7 +32,7 @@ def post_merge(api_client, source_point: CountingPoint, target_point: CountingPo
     )
 
 
-@pytest.mark.spec("WEB-DEV-5")
+@pytest.mark.spec("SR-80")
 def test_owner_lists_counting_points_with_their_zones(owner_client, renamed_zone_device):
     listed_points = owner_client.get(f"/api/v1/me/devices/{renamed_zone_device.id}/counting_points").json()
 
@@ -43,7 +43,7 @@ def test_owner_lists_counting_points_with_their_zones(owner_client, renamed_zone
     assert points_by_name["Main"]["zones"][0]["name"] == "Main"
 
 
-@pytest.mark.spec("ZONE-PLC-1")
+@pytest.mark.spec("SR-88")
 def test_placement_is_stored_and_clears_the_check(owner_client, renamed_zone_device):
     counting_point = counting_point_of("Area")
     counting_point.needs_check = True
@@ -58,7 +58,7 @@ def test_placement_is_stored_and_clears_the_check(owner_client, renamed_zone_dev
     assert not counting_point.needs_check
 
 
-@pytest.mark.spec("ZONE-PLC-1")
+@pytest.mark.spec("SR-88")
 @pytest.mark.parametrize(
     "invalid_placement",
     [{"lat": 91}, {"lon": -181}, {"in_bearing_deg": 360}, {"in_bearing_deg": -1}, {"in_label": "x" * 61}],
@@ -70,7 +70,7 @@ def test_placement_outside_the_ranges_is_invalid(owner_client, renamed_zone_devi
     assert placement_response.json()["error"] == "invalid_field"
 
 
-@pytest.mark.spec("ZONE-PLC-2")
+@pytest.mark.spec("SR-88")
 def test_flip_turns_the_arrow_and_swaps_the_labels(owner_client, renamed_zone_device):
     counting_point = counting_point_of("Area")
     put_placement(owner_client, counting_point, in_bearing_deg=270, in_label="north", out_label="south")
@@ -87,8 +87,7 @@ def test_flip_turns_the_arrow_and_swaps_the_labels(owner_client, renamed_zone_de
     assert not counting_point.needs_check
 
 
-@pytest.mark.spec("ZONE-MRG-1")
-@pytest.mark.spec("ZONE-MRG-2")
+@pytest.mark.spec("SR-89")
 def test_merge_moves_the_zones_and_deletes_the_source(owner_client, renamed_zone_device):
     old_point, new_point = counting_point_of("Main"), counting_point_of("Main Crossing")
     put_placement(owner_client, old_point)
@@ -104,14 +103,14 @@ def test_merge_moves_the_zones_and_deletes_the_source(owner_client, renamed_zone
     assert not CountingPoint.objects.filter(pk=new_point.pk).exists()
 
 
-@pytest.mark.spec("ZONE-MRG-1")
+@pytest.mark.spec("SR-89")
 def test_merge_of_zones_alive_at_the_same_time_is_refused(owner_client, renamed_zone_device):
     merge_response = post_merge(owner_client, counting_point_of("Area"), counting_point_of("Main Crossing"))
 
     assert merge_response.status_code == 409
 
 
-@pytest.mark.spec("ZONE-MRG-1")
+@pytest.mark.spec("SR-89")
 def test_merge_of_a_line_into_a_polygon_is_refused(client, owner_client, paired_device, device_key):
     post_zone_set(client, paired_device, device_key, [polygon_zone("Area")], "2026-11-05T14:00:00Z")
     post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T15:00:00Z")
@@ -121,7 +120,7 @@ def test_merge_of_a_line_into_a_polygon_is_refused(client, owner_client, paired_
     assert merge_response.status_code == 409
 
 
-@pytest.mark.spec("ZONE-MRG-1")
+@pytest.mark.spec("SR-89")
 def test_merge_with_a_point_of_another_device_is_refused(owner_client, renamed_zone_device, device_owner):
     from devices.models import Device
 
@@ -131,7 +130,7 @@ def test_merge_with_a_point_of_another_device_is_refused(owner_client, renamed_z
     assert post_merge(owner_client, counting_point_of("Main Crossing"), foreign_point).status_code == 409
 
 
-@pytest.mark.spec("ZONE-MRG-3")
+@pytest.mark.spec("SR-89")
 def test_merge_candidates_are_the_points_that_could_take_it(owner_client, renamed_zone_device):
     candidates_response = owner_client.get(
         f"/api/v1/me/counting_points/{counting_point_of('Main Crossing').id}/merge_candidates"
@@ -140,7 +139,7 @@ def test_merge_candidates_are_the_points_that_could_take_it(owner_client, rename
     assert [point["name"] for point in candidates_response.json()["counting_points"]] == ["Main"]
 
 
-@pytest.mark.spec("ZONE-MRG-4")
+@pytest.mark.spec("SR-89")
 def test_split_gives_the_zone_its_own_unplaced_point_again(owner_client, renamed_zone_device):
     old_point = counting_point_of("Main")
     put_placement(owner_client, old_point)
@@ -157,12 +156,12 @@ def test_split_gives_the_zone_its_own_unplaced_point_again(owner_client, renamed
     assert old_point.ended_at.isoformat() == "2026-11-05T15:00:00+00:00"
 
 
-@pytest.mark.spec("ZONE-MRG-4")
+@pytest.mark.spec("SR-89")
 def test_split_of_the_only_zone_is_refused(owner_client, renamed_zone_device):
     assert owner_client.post(f"/api/v1/me/zones/{Zone.objects.get(name='Area').id}/split").status_code == 409
 
 
-@pytest.mark.spec("ZONE-MRG-5")
+@pytest.mark.spec("SR-89")
 def test_other_users_cannot_place_merge_or_split(stranger_client, renamed_zone_device):
     old_point, new_point = counting_point_of("Main"), counting_point_of("Main Crossing")
 
@@ -171,6 +170,6 @@ def test_other_users_cannot_place_merge_or_split(stranger_client, renamed_zone_d
     assert stranger_client.post(f"/api/v1/me/zones/{Zone.objects.get(name='Main').id}/split").status_code == 404
 
 
-@pytest.mark.spec("ZONE-MRG-5")
+@pytest.mark.spec("SR-89")
 def test_staff_can_merge(staff_client, renamed_zone_device):
     assert post_merge(staff_client, counting_point_of("Main Crossing"), counting_point_of("Main")).status_code == 200

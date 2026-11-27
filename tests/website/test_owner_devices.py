@@ -24,19 +24,19 @@ def assert_api_error(api_response, http_status: int, error_code: str):
     assert api_response.json()["error"] == error_code
 
 
-@pytest.mark.spec("WEB-AUTH-2")
+@pytest.mark.spec("SR-91")
 def test_owner_endpoints_need_a_signed_in_user(client, paired_device):
     assert_api_error(client.get("/api/v1/me/devices"), 401, "not_signed_in")
 
 
-@pytest.mark.spec("WEB-ME-1")
+@pytest.mark.spec("SR-75")
 def test_me_shows_the_display_name(owner_client):
     me_response = owner_client.get("/api/v1/me")
 
     assert me_response.json()["display_name"] == "Jana N."
 
 
-@pytest.mark.spec("WEB-DEV-1")
+@pytest.mark.spec("SR-80")
 def test_owner_lists_own_devices_only(owner_client, paired_device, device_owner):
     Device.objects.create_paired(owner=User.objects.create_user(username="x"), name="Foreign", public_key=b"k" * 32)
 
@@ -54,7 +54,7 @@ def test_owner_lists_own_devices_only(owner_client, paired_device, device_owner)
     }
 
 
-@pytest.mark.spec("WEB-DEV-2")
+@pytest.mark.spec("SR-80")
 @pytest.mark.spec("SR-79")
 def test_owner_renames_and_publishes_a_device(owner_client, paired_device):
     patch_response = owner_client.patch(
@@ -68,7 +68,7 @@ def test_owner_renames_and_publishes_a_device(owner_client, paired_device):
     assert (paired_device.name, paired_device.is_public) == ("Window", True)
 
 
-@pytest.mark.spec("WEB-DEV-2")
+@pytest.mark.spec("SR-80")
 def test_empty_device_name_is_invalid(owner_client, paired_device):
     patch_response = owner_client.patch(
         f"/api/v1/me/devices/{paired_device.id}", data={"name": ""}, content_type="application/json"
@@ -77,7 +77,6 @@ def test_empty_device_name_is_invalid(owner_client, paired_device):
     assert_api_error(patch_response, 422, "invalid_field")
 
 
-@pytest.mark.spec("WEB-DEV-3")
 @pytest.mark.spec("SR-80")
 def test_owner_deletes_a_device_with_its_data(owner_client, paired_device):
     delete_response = owner_client.delete(f"/api/v1/me/devices/{paired_device.id}")
@@ -86,7 +85,7 @@ def test_owner_deletes_a_device_with_its_data(owner_client, paired_device):
     assert not Device.objects.exists()
 
 
-@pytest.mark.spec("WEB-AUTH-2")
+@pytest.mark.spec("SR-91")
 @pytest.mark.parametrize("request_method", ["patch", "delete"])
 def test_another_users_device_looks_missing(stranger_client, paired_device, request_method):
     api_response = getattr(stranger_client, request_method)(
@@ -97,7 +96,7 @@ def test_another_users_device_looks_missing(stranger_client, paired_device, requ
     assert Device.objects.get().is_public is False
 
 
-@pytest.mark.spec("WEB-AUTH-2")
+@pytest.mark.spec("SR-91")
 def test_staff_can_change_any_device(staff_client, paired_device):
     patch_response = staff_client.patch(
         f"/api/v1/me/devices/{paired_device.id}", data={"is_public": True}, content_type="application/json"
@@ -106,7 +105,6 @@ def test_staff_can_change_any_device(staff_client, paired_device):
     assert patch_response.status_code == 200
 
 
-@pytest.mark.spec("WEB-PAIR-1")
 @pytest.mark.spec("SR-78")
 def test_owner_creates_a_pairing_link(owner_client, device_owner, settings):
     settings.PUBLIC_BASE_URL = "https://localtraffic.example"
@@ -122,7 +120,7 @@ def test_owner_creates_a_pairing_link(owner_client, device_owner, settings):
     assert (stored_code.owner, stored_code.device_name) == (device_owner, "Window")
 
 
-@pytest.mark.spec("WEB-PAIR-1")
+@pytest.mark.spec("SR-78")
 def test_pairing_code_for_replacing_the_key_of_a_foreign_device_is_refused(stranger_client, paired_device):
     code_response = stranger_client.post(
         "/api/v1/me/pairing_codes", data={"target_device": paired_device.id}, content_type="application/json"
@@ -132,7 +130,7 @@ def test_pairing_code_for_replacing_the_key_of_a_foreign_device_is_refused(stran
     assert not PairingCode.objects.exists()
 
 
-@pytest.mark.spec("RPT-SNP-4")
+@pytest.mark.spec("SR-64")
 def test_owner_sees_the_latest_snapshot(owner_client, client, paired_device, device_key):
     post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:30:00Z")
 
@@ -143,7 +141,7 @@ def test_owner_sees_the_latest_snapshot(owner_client, client, paired_device, dev
     assert snapshot_response["Cache-Control"] == "private, no-store"
 
 
-@pytest.mark.spec("RPT-SNP-4")
+@pytest.mark.spec("SR-64")
 def test_snapshot_is_hidden_from_other_users_and_visitors(stranger_client, client, paired_device, device_key):
     post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:30:00Z")
     paired_device.is_public = True
@@ -153,14 +151,14 @@ def test_snapshot_is_hidden_from_other_users_and_visitors(stranger_client, clien
     assert client.get(f"/media/snapshots/{paired_device.id}.jpg").status_code == 404
 
 
-@pytest.mark.spec("RPT-SNP-4")
+@pytest.mark.spec("SR-64")
 def test_staff_sees_any_snapshot(staff_client, client, paired_device, device_key):
     post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:30:00Z")
 
     assert staff_client.get(f"/api/v1/me/devices/{paired_device.id}/snapshot").status_code == 200
 
 
-@pytest.mark.spec("WEB-DEV-4")
+@pytest.mark.spec("SR-80")
 def test_owner_sees_the_current_zone_set(owner_client, client, paired_device, device_key):
     post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
 
@@ -170,7 +168,6 @@ def test_owner_sees_the_current_zone_set(owner_client, client, paired_device, de
     assert zone_set_answer["zones"][0]["name"] == "Main"
 
 
-@pytest.mark.spec("WEB-ME-2")
 @pytest.mark.spec("SR-76")
 def test_deleting_the_account_signs_out_and_deletes_everything(owner_client, paired_device, device_owner):
     delete_response = owner_client.delete("/api/v1/me")
@@ -196,7 +193,7 @@ def test_password_sign_in_is_not_offered(client, device_owner):
     assert "_auth_user_id" not in client.session
 
 
-@pytest.mark.spec("WEB-AUTH-3")
+@pytest.mark.spec("SR-91")
 def test_changes_without_a_csrf_token_are_refused(device_owner, paired_device):
     from django.test import Client
 
@@ -212,7 +209,7 @@ def test_changes_without_a_csrf_token_are_refused(device_owner, paired_device):
     assert not paired_device.is_public
 
 
-@pytest.mark.spec("WEB-ME-3")
+@pytest.mark.spec("SR-76")
 def test_me_shows_account_facts(owner_client, device_owner, paired_device):
     device_owner.socialaccount_set.create(provider="github", uid="17", extra_data={"email": "jana@example.org"})
     device_owner.socialaccount_set.create(provider="google", uid="42", extra_data={})
@@ -234,7 +231,7 @@ def create_pairing_link(signed_in_client, **code_request) -> str:
     ]
 
 
-@pytest.mark.spec("WEB-PAIR-2")
+@pytest.mark.spec("SR-78")
 def test_new_pairing_code_is_waiting(owner_client):
     pairing_code = create_pairing_link(owner_client)
 
@@ -243,7 +240,7 @@ def test_new_pairing_code_is_waiting(owner_client):
     assert code_status == {"status": "waiting", "device_id": None}
 
 
-@pytest.mark.spec("WEB-PAIR-2")
+@pytest.mark.spec("SR-78")
 def test_used_pairing_code_names_the_new_device(owner_client, client):
     pairing_code = create_pairing_link(owner_client)
     paired_device_id = post_pair(client, pairing_code, SimulatedDeviceKey()).json()["device_id"]
@@ -253,7 +250,7 @@ def test_used_pairing_code_names_the_new_device(owner_client, client):
     assert code_status == {"status": "paired", "device_id": paired_device_id}
 
 
-@pytest.mark.spec("WEB-PAIR-2")
+@pytest.mark.spec("SR-78")
 def test_used_replace_key_code_names_the_rekeyed_device(owner_client, client, paired_device):
     pairing_code = create_pairing_link(owner_client, target_device=paired_device.id)
     post_pair(client, pairing_code, SimulatedDeviceKey())
@@ -263,7 +260,7 @@ def test_used_replace_key_code_names_the_rekeyed_device(owner_client, client, pa
     assert code_status == {"status": "paired", "device_id": paired_device.id}
 
 
-@pytest.mark.spec("WEB-PAIR-2")
+@pytest.mark.spec("SR-78")
 def test_unused_pairing_code_expires(owner_client):
     pairing_code = create_pairing_link(owner_client)
 
@@ -273,7 +270,7 @@ def test_unused_pairing_code_expires(owner_client):
     assert code_status == {"status": "expired", "device_id": None}
 
 
-@pytest.mark.spec("WEB-PAIR-2")
+@pytest.mark.spec("SR-78")
 def test_unknown_or_foreign_pairing_code_looks_missing(owner_client, stranger_client):
     pairing_code = create_pairing_link(owner_client)
 

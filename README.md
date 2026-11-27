@@ -4,7 +4,7 @@ Receives signed 5-minute traffic counts from `local-traffic` edge devices and pu
 
 - Specification: [docs/README.md](docs/README.md)
 - Running it: [docs/operations.md](docs/operations.md)
-- Developing (TDD, checks): [docs/development.md](docs/development.md)
+- Developing (TDD, tests, checks): [CLAUDE.md](CLAUDE.md)
 
 ```bash
 uv sync

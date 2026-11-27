@@ -32,7 +32,7 @@ def pair_with(client, pairing_code: str, device_key: SimulatedDeviceKey):
     return post_signed_json(client, "pair", pair_request, device_key, None)
 
 
-@pytest.mark.spec("PAIR-DEL-1")
+@pytest.mark.spec("SR-66")
 @pytest.mark.spec("SR-90")
 def test_deleting_a_device_deletes_all_its_data_and_leaves_a_tombstone(reporting_device):
     device_id, public_key = reporting_device.id, bytes(reporting_device.public_key)
@@ -47,7 +47,7 @@ def test_deleting_a_device_deletes_all_its_data_and_leaves_a_tombstone(reporting
     assert (tombstone.device_id, bytes(tombstone.public_key), tombstone.reason) == (device_id, public_key, "deleted")
 
 
-@pytest.mark.spec("PAIR-UNP-2")
+@pytest.mark.spec("SR-66")
 def test_unpairing_from_the_device_keeps_all_its_data(client, reporting_device, device_key):
     post_signed_json(client, "unpair", build_envelope(reporting_device.id), device_key, reporting_device.id)
 
@@ -55,7 +55,7 @@ def test_unpairing_from_the_device_keeps_all_its_data(client, reporting_device, 
     assert scene_snapshot_path(reporting_device.id).exists()
 
 
-@pytest.mark.spec("PAIR-BLK-1")
+@pytest.mark.spec("SR-66")
 def test_blocking_revokes_the_key_and_keeps_the_data(reporting_device):
     reporting_device.block()
 
@@ -77,7 +77,7 @@ def test_deleting_an_account_deletes_its_devices_codes_and_tombstones_the_keys(r
     assert RevokedDeviceKey.objects.get().device_id == device_id
 
 
-@pytest.mark.spec("PAIR-RPL-1")
+@pytest.mark.spec("SR-66")
 def test_replacing_the_key_keeps_the_device_history_and_needs_checks(client, reporting_device, device_owner):
     old_key = bytes(reporting_device.public_key)
     reporting_device.badge = Device.Badge.VERIFIED
@@ -96,7 +96,7 @@ def test_replacing_the_key_keeps_the_device_history_and_needs_checks(client, rep
     assert all(CountingPoint.objects.values_list("needs_check", flat=True))
 
 
-@pytest.mark.spec("PAIR-RPL-1")
+@pytest.mark.spec("SR-66")
 def test_replaced_key_reactivates_a_device_unpaired_by_itself(client, reporting_device, device_owner, device_key):
     post_signed_json(client, "unpair", build_envelope(reporting_device.id), device_key, reporting_device.id)
 
@@ -106,7 +106,7 @@ def test_replaced_key_reactivates_a_device_unpaired_by_itself(client, reporting_
     assert reporting_device.status == Device.Status.ACTIVE
 
 
-@pytest.mark.spec("PAIR-RPL-2")
+@pytest.mark.spec("SR-66")
 def test_blocked_device_cannot_replace_its_key(client, reporting_device, device_owner):
     reporting_device.block()
 

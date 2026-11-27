@@ -37,12 +37,12 @@ def run_device_action(operator_client, action_name: str, device: Device):
     )
 
 
-@pytest.mark.spec("ADMIN-1")
+@pytest.mark.spec("SR-83")
 def test_admin_is_closed_to_non_staff(owner_client):
     assert owner_client.get("/admin/devices/device/").status_code == 302
 
 
-@pytest.mark.spec("ADMIN-2")
+@pytest.mark.spec("SR-82")
 @pytest.mark.parametrize(
     ("action_name", "expected_badge"),
     [("mark_verified", "verified"), ("mark_flagged", "flagged"), ("reset_to_new", "new")],
@@ -57,7 +57,7 @@ def test_operator_sets_the_badge(operator_client, paired_device, action_name, ex
     assert paired_device.badge == expected_badge
 
 
-@pytest.mark.spec("ADMIN-2")
+@pytest.mark.spec("SR-82")
 def test_operator_blocks_and_unblocks_a_device(operator_client, paired_device):
     run_device_action(operator_client, "block_devices", paired_device)
     paired_device.refresh_from_db()
@@ -70,7 +70,7 @@ def test_operator_blocks_and_unblocks_a_device(operator_client, paired_device):
     assert not RevokedDeviceKey.objects.exists()
 
 
-@pytest.mark.spec("ADMIN-3")
+@pytest.mark.spec("SR-83")
 def test_device_page_shows_the_snapshot_with_zones_and_counting_points(operator_client, reporting_device):
     device_page = operator_client.get(f"/admin/devices/device/{reporting_device.id}/change/")
 
@@ -80,14 +80,14 @@ def test_device_page_shows_the_snapshot_with_zones_and_counting_points(operator_
     assert "<svg" in page_html and "Main" in page_html
 
 
-@pytest.mark.spec("ADMIN-4")
+@pytest.mark.spec("SR-83")
 @pytest.mark.parametrize("model_path", ["measurements/countbucket", "reporting/reportrequest"])
 def test_append_only_rows_are_read_only_in_admin(operator_client, reporting_device, model_path):
     assert operator_client.get(f"/admin/{model_path}/").status_code == 200
     assert operator_client.get(f"/admin/{model_path}/add/").status_code == 403
 
 
-@pytest.mark.spec("ADMIN-5")
+@pytest.mark.spec("SR-82")
 def test_conflicting_buckets_are_listed(operator_client, client, reporting_device, device_key):
     changed_bucket = count_bucket(
         "Main", hash_zone_set(ZONES, {"width": 1280, "height": 720}), "2026-11-05T14:05:00Z", {"in": {"car": 50}}
@@ -100,7 +100,7 @@ def test_conflicting_buckets_are_listed(operator_client, client, reporting_devic
     assert "Main" in conflict_page.content.decode()
 
 
-@pytest.mark.spec("ADMIN-3")
+@pytest.mark.spec("SR-83")
 def test_zone_names_from_devices_are_escaped_in_the_admin(operator_client, client, paired_device, device_key):
     post_zone_set(client, paired_device, device_key, [line_zone("<script>alert(1)</script>")], "2026-11-05T14:00:00Z")
     post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:06:00Z")

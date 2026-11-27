@@ -20,7 +20,7 @@ def post_pair(client, pairing_code: str, device_key: SimulatedDeviceKey):
     return post_signed_json(client, "pair", build_pair_request(pairing_code, device_key), device_key, None)
 
 
-@pytest.mark.spec("PAIR-CODE-1")
+@pytest.mark.spec("SR-60")
 def test_pairing_code_has_eight_characters_from_the_alphabet(device_owner):
     pairing_code = create_pairing_code(device_owner)
 
@@ -30,13 +30,13 @@ def test_pairing_code_has_eight_characters_from_the_alphabet(device_owner):
     assert not set("01ILO") & set(PAIRING_CODE_ALPHABET)
 
 
-@pytest.mark.spec("PAIR-CODE-2")
+@pytest.mark.spec("SR-60")
 @pytest.mark.parametrize("typed_code", ["k7m4 q2xp", "K7M4-Q2XP", "K7M4Q2XP", " k7m4-q2xp "])
 def test_pairing_code_input_is_normalized(typed_code):
     assert normalize_pairing_code(typed_code) == "K7M4Q2XP"
 
 
-@pytest.mark.spec("PAIR-CODE-4")
+@pytest.mark.spec("SR-60")
 def test_only_a_hash_of_the_code_is_stored(device_owner):
     pairing_code = create_pairing_code(device_owner)
 
@@ -45,7 +45,7 @@ def test_only_a_hash_of_the_code_is_stored(device_owner):
     assert re.fullmatch(r"[0-9a-f]{64}", stored_code.code_hash)
 
 
-@pytest.mark.spec("PAIR-REQ-5")
+@pytest.mark.spec("SR-60")
 def test_pairing_creates_a_private_active_device_for_the_code_owner(client, device_owner, device_key):
     pairing_code = create_pairing_code(device_owner, device_name="Kodaňská window")
 
@@ -63,14 +63,14 @@ def test_pairing_creates_a_private_active_device_for_the_code_owner(client, devi
     assert PairingCode.objects.get().used_at is not None
 
 
-@pytest.mark.spec("PAIR-CODE-5")
+@pytest.mark.spec("SR-60")
 def test_device_without_a_name_gets_a_numbered_default_name(client, device_owner, device_key):
     post_pair(client, create_pairing_code(device_owner), device_key)
 
     assert Device.objects.get().name == "Device 1"
 
 
-@pytest.mark.spec("PAIR-REQ-6")
+@pytest.mark.spec("SR-60")
 def test_pairing_answers_device_id_device_name_and_owner_name(client, device_owner, device_key):
     pair_response = post_pair(client, create_pairing_code(device_owner, device_name="Window"), device_key)
 
@@ -81,7 +81,7 @@ def test_pairing_answers_device_id_device_name_and_owner_name(client, device_own
     assert pair_answer["server_time"].endswith("Z")
 
 
-@pytest.mark.spec("PAIR-REQ-6")
+@pytest.mark.spec("SR-60")
 def test_owner_name_falls_back_to_the_username(client, db, device_key):
     owner_without_names = User.objects.create_user(username="kodanska")
 
@@ -90,7 +90,7 @@ def test_owner_name_falls_back_to_the_username(client, db, device_key):
     assert pair_response.json()["owner_name"] == "kodanska"
 
 
-@pytest.mark.spec("PAIR-CODE-2")
+@pytest.mark.spec("SR-60")
 def test_pairing_accepts_the_code_as_typed(client, device_owner, device_key):
     pairing_code = create_pairing_code(device_owner)
     typed_code = f"{pairing_code[:4].lower()}-{pairing_code[4:].lower()}"
@@ -98,7 +98,7 @@ def test_pairing_accepts_the_code_as_typed(client, device_owner, device_key):
     assert post_pair(client, typed_code, device_key).status_code == 200
 
 
-@pytest.mark.spec("PAIR-REQ-1")
+@pytest.mark.spec("SR-60")
 def test_pairing_signed_with_another_key_is_rejected(client, device_owner, device_key):
     pair_request = build_pair_request(create_pairing_code(device_owner), device_key)
 
@@ -109,7 +109,7 @@ def test_pairing_signed_with_another_key_is_rejected(client, device_owner, devic
     assert not Device.objects.exists()
 
 
-@pytest.mark.spec("PAIR-REQ-2")
+@pytest.mark.spec("SR-60")
 def test_public_key_of_wrong_length_is_rejected(client, device_owner, device_key):
     pair_request = build_pair_request(create_pairing_code(device_owner), device_key)
     pair_request["public_key"] = base64.b64encode(b"short").decode()
@@ -120,7 +120,7 @@ def test_public_key_of_wrong_length_is_rejected(client, device_owner, device_key
     assert pair_response.json()["error"] == "invalid_field"
 
 
-@pytest.mark.spec("PAIR-REQ-3")
+@pytest.mark.spec("SR-60")
 def test_unknown_code_is_rejected(client, db, device_key):
     pair_response = post_pair(client, "ABCDEFGH", device_key)
 
@@ -128,8 +128,7 @@ def test_unknown_code_is_rejected(client, db, device_key):
     assert pair_response.json()["error"] == "unknown_code"
 
 
-@pytest.mark.spec("PAIR-CODE-3")
-@pytest.mark.spec("PAIR-REQ-3")
+@pytest.mark.spec("SR-60")
 def test_code_expires_after_fifteen_minutes(client, device_owner, device_key):
     with time_machine.travel(PAIRING_TIME, tick=False) as traveller:
         pairing_code = create_pairing_code(device_owner)
@@ -141,8 +140,7 @@ def test_code_expires_after_fifteen_minutes(client, device_owner, device_key):
     assert pair_response.json()["error"] == "code_expired"
 
 
-@pytest.mark.spec("PAIR-CODE-3")
-@pytest.mark.spec("PAIR-REQ-3")
+@pytest.mark.spec("SR-60")
 def test_code_can_be_used_once(client, device_owner, device_key):
     pairing_code = create_pairing_code(device_owner)
     post_pair(client, pairing_code, device_key)
@@ -154,7 +152,7 @@ def test_code_can_be_used_once(client, device_owner, device_key):
     assert Device.objects.count() == 1
 
 
-@pytest.mark.spec("PAIR-REQ-4")
+@pytest.mark.spec("SR-60")
 def test_public_key_of_another_device_is_rejected(client, device_owner, paired_device, device_key):
     pair_response = post_pair(client, create_pairing_code(device_owner), device_key)
 
@@ -162,7 +160,7 @@ def test_public_key_of_another_device_is_rejected(client, device_owner, paired_d
     assert pair_response.json()["error"] == "invalid_field"
 
 
-@pytest.mark.spec("PAIR-RATE-1")
+@pytest.mark.spec("SR-60")
 def test_eleventh_pair_attempt_from_one_address_within_ten_minutes_is_refused(client, db, device_key):
     with time_machine.travel(PAIRING_TIME, tick=False):
         attempt_statuses = [post_pair(client, "ABCDEFGH", device_key).status_code for _ in range(11)]
@@ -170,7 +168,7 @@ def test_eleventh_pair_attempt_from_one_address_within_ten_minutes_is_refused(cl
     assert attempt_statuses == [404] * 10 + [429]
 
 
-@pytest.mark.spec("PAIR-RATE-1")
+@pytest.mark.spec("SR-60")
 def test_pair_attempts_are_allowed_again_after_ten_minutes(client, db, device_key):
     with time_machine.travel(PAIRING_TIME, tick=False) as traveller:
         for _ in range(10):

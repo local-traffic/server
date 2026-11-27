@@ -38,7 +38,7 @@ def create_view(api_client, **view_fields):
     return api_client.post("/api/v1/me/views", data=local_view, content_type="application/json")
 
 
-@pytest.mark.spec("WEB-VIEW-2")
+@pytest.mark.spec("SR-87")
 @pytest.mark.parametrize(
     ("lon", "lat", "is_inside"),
     [(14.45, 50.07, True), (14.50, 50.07, False), (14.45, 50.09, False), (14.44, 50.065, True)],
@@ -47,7 +47,7 @@ def test_point_in_area(lon, lat, is_inside):
     assert is_point_in_area(lon, lat, KODANSKA_AREA) is is_inside
 
 
-@pytest.mark.spec("WEB-VIEW-1")
+@pytest.mark.spec("SR-87")
 def test_owner_of_a_device_creates_a_local_view(owner_client, paired_device, device_owner):
     view_response = create_view(owner_client)
 
@@ -55,7 +55,7 @@ def test_owner_of_a_device_creates_a_local_view(owner_client, paired_device, dev
     assert LocalView.objects.get().owner == device_owner
 
 
-@pytest.mark.spec("WEB-VIEW-1")
+@pytest.mark.spec("SR-87")
 def test_user_without_devices_cannot_create_a_view(stranger_client):
     view_response = create_view(stranger_client)
 
@@ -63,7 +63,7 @@ def test_user_without_devices_cannot_create_a_view(stranger_client):
     assert view_response.json()["error"] == "forbidden"
 
 
-@pytest.mark.spec("WEB-VIEW-1")
+@pytest.mark.spec("SR-87")
 def test_taken_slug_is_refused(owner_client, paired_device):
     create_view(owner_client)
 
@@ -81,7 +81,7 @@ def test_slug_rules(owner_client, paired_device, bad_slug):
     assert view_response.status_code == 422
 
 
-@pytest.mark.spec("WEB-VIEW-3")
+@pytest.mark.spec("SR-87")
 @pytest.mark.parametrize(
     "bad_area",
     [
@@ -96,7 +96,6 @@ def test_area_must_be_a_closed_polygon(owner_client, paired_device, bad_area):
     assert create_view(owner_client, area=bad_area).status_code == 422
 
 
-@pytest.mark.spec("WEB-VIEW-2")
 @pytest.mark.spec("SR-87")
 def test_view_shows_public_points_inside_the_area_of_all_owners(client, owner_client, public_points):
     create_view(owner_client)
@@ -108,7 +107,7 @@ def test_view_shows_public_points_inside_the_area_of_all_owners(client, owner_cl
     assert {point["name"] for point in view_answer["counting_points"]} == {"Inside own", "Inside other"}
 
 
-@pytest.mark.spec("WEB-VIEW-1")
+@pytest.mark.spec("SR-87")
 def test_view_owner_changes_and_deletes_the_view(owner_client, paired_device):
     create_view(owner_client)
 
@@ -122,7 +121,7 @@ def test_view_owner_changes_and_deletes_the_view(owner_client, paired_device):
     assert not LocalView.objects.exists()
 
 
-@pytest.mark.spec("WEB-VIEW-1")
+@pytest.mark.spec("SR-87")
 def test_other_users_cannot_change_a_view(owner_client, stranger_client, paired_device):
     create_view(owner_client)
 
@@ -130,13 +129,13 @@ def test_other_users_cannot_change_a_view(owner_client, stranger_client, paired_
     assert LocalView.objects.exists()
 
 
-@pytest.mark.spec("WEB-VIEW-1")
+@pytest.mark.spec("SR-87")
 def test_owner_lists_own_views(owner_client, paired_device):
     create_view(owner_client)
 
     assert [view["slug"] for view in owner_client.get("/api/v1/me/views").json()["views"]] == ["kodanska-group"]
 
 
-@pytest.mark.spec("WEB-VIEW-1")
+@pytest.mark.spec("SR-87")
 def test_unknown_view_is_not_found(client, db):
     assert client.get("/api/v1/views/nowhere").status_code == 404

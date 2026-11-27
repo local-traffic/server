@@ -37,7 +37,7 @@ def open_front_page(website, query: str = ""):
     expect(website.get_by_test_id("traffic-map")).to_be_visible()
 
 
-@pytest.mark.spec("WEB-HOME-1")
+@pytest.mark.spec("SR-84")
 def test_top_bar_has_the_brand_and_sign_in(website, transactional_db):
     open_front_page(website)
 
@@ -46,7 +46,7 @@ def test_top_bar_has_the_brand_and_sign_in(website, transactional_db):
     assert website.console_errors == []
 
 
-@pytest.mark.spec("WEB-HOME-1")
+@pytest.mark.spec("SR-84")
 def test_sign_in_with_github_posts_to_allauth(website, transactional_db, sign_in_providers):
     posted_forms = []
     website.route(
@@ -67,7 +67,7 @@ def test_sign_in_with_github_posts_to_allauth(website, transactional_db, sign_in
     assert posted_fields["csrfmiddlewaretoken"][0]
 
 
-@pytest.mark.spec("WEB-HOME-1")
+@pytest.mark.spec("SR-84")
 def test_signed_in_user_sees_the_name_and_signs_out(website, device_owner, live_server, client):
     client.force_login(device_owner)
     website.context.add_cookies(
@@ -82,14 +82,14 @@ def test_signed_in_user_sees_the_name_and_signs_out(website, device_owner, live_
     expect(website.get_by_role("button", name="Sign in")).to_be_visible()
 
 
-@pytest.mark.spec("WEB-HOME-2")
+@pytest.mark.spec("SR-84")
 def test_map_opens_on_the_czech_republic(website, transactional_db):
     open_front_page(website)
 
     expect(website).to_have_url(re.compile(r"#6\.\d+/49\.8\d*/15\.4\d*"))
 
 
-@pytest.mark.spec("WEB-HOME-2")
+@pytest.mark.spec("SR-84")
 def test_map_shows_one_arrow_per_public_camera(website, public_camera, device_owner, device_key):
     open_front_page(website)
 
@@ -98,14 +98,14 @@ def test_map_shows_one_arrow_per_public_camera(website, public_camera, device_ow
     expect(camera_markers.first).to_have_attribute("aria-label", re.compile("Kodaňská"))
 
 
-@pytest.mark.spec("WEB-HOME-4")
+@pytest.mark.spec("SR-84")
 def test_map_without_public_cameras_says_so(website, transactional_db):
     open_front_page(website)
 
     expect(website.get_by_test_id("no-cameras")).to_be_visible()
 
 
-@pytest.mark.spec("WEB-HOME-3")
+@pytest.mark.spec("SR-84")
 def test_clicking_a_camera_shows_its_statistics_below_the_map(website, public_camera):
     open_front_page(website)
 
@@ -123,7 +123,7 @@ def test_clicking_a_camera_shows_its_statistics_below_the_map(website, public_ca
     assert website.console_errors == []
 
 
-@pytest.mark.spec("WEB-HOME-3")
+@pytest.mark.spec("SR-84")
 def test_switching_to_month_asks_for_daily_steps(website, public_camera):
     open_front_page(website, f"?point={public_camera.id}")
     expect(website.get_by_test_id("camera-panel")).to_be_visible()
@@ -132,7 +132,7 @@ def test_switching_to_month_asks_for_daily_steps(website, public_camera):
         website.get_by_role("button", name="Month").click()
 
 
-@pytest.mark.spec("WEB-HOME-3")
+@pytest.mark.spec("SR-84")
 def test_shared_link_opens_the_camera_and_close_hides_it(website, public_camera):
     open_front_page(website, f"?point={public_camera.id}")
     expect(website.get_by_test_id("camera-panel")).to_be_visible()
@@ -143,7 +143,7 @@ def test_shared_link_opens_the_camera_and_close_hides_it(website, public_camera)
     expect(website).not_to_have_url(re.compile(r"point="))
 
 
-@pytest.mark.spec("WEB-SIGNIN-6")
+@pytest.mark.spec("SR-75")
 def test_sign_in_offers_only_configured_providers(website, transactional_db, settings):
     settings.SOCIALACCOUNT_PROVIDERS = {"github": {"APP": {"client_id": "github-client", "secret": "s"}}}
     open_front_page(website)
@@ -154,7 +154,7 @@ def test_sign_in_offers_only_configured_providers(website, transactional_db, set
     expect(website.get_by_role("button", name="Continue with Google")).to_have_count(0)
 
 
-@pytest.mark.spec("WEB-SIGNIN-6")
+@pytest.mark.spec("SR-75")
 def test_sign_in_without_configured_providers_says_so(website, transactional_db):
     open_front_page(website)
 
@@ -163,7 +163,7 @@ def test_sign_in_without_configured_providers_says_so(website, transactional_db)
     expect(website.get_by_test_id("sign-in-unavailable")).to_be_visible()
 
 
-@pytest.mark.spec("WEB-SIGNIN-4")
+@pytest.mark.spec("SR-75")
 @pytest.mark.parametrize(
     ("error_query", "expected_message"),
     [("?error=cancelled&error_process=login", "cancelled"), ("login?error=unknown&error_process=login", "failed")],

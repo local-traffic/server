@@ -37,7 +37,7 @@ def open_account_menu(website):
     return website.get_by_test_id("account-menu")
 
 
-@pytest.mark.spec("WEB-MENU-1")
+@pytest.mark.spec("SR-102")
 def test_owner_menu_has_devices_account_and_sign_out(website, signed_in_owner):
     open_page(website, "/")
 
@@ -49,7 +49,7 @@ def test_owner_menu_has_devices_account_and_sign_out(website, signed_in_owner):
     expect(account_menu.get_by_role("menuitem", name="Admin")).to_have_count(0)
 
 
-@pytest.mark.spec("WEB-MENU-1")
+@pytest.mark.spec("SR-102")
 def test_staff_menu_links_the_admin(website, client, transactional_db):
     sign_in_browser(website, client, User.objects.create_user(username="operator", is_staff=True))
     open_page(website, "/")
@@ -59,7 +59,7 @@ def test_staff_menu_links_the_admin(website, client, transactional_db):
     expect(account_menu.get_by_role("menuitem", name="Admin").locator("a")).to_have_attribute("href", "/admin/")
 
 
-@pytest.mark.spec("WEB-MENU-1")
+@pytest.mark.spec("SR-102")
 def test_sign_out_from_the_menu(website, signed_in_owner):
     open_page(website, "/")
 
@@ -68,7 +68,7 @@ def test_sign_out_from_the_menu(website, signed_in_owner):
     expect(website.get_by_role("button", name="Sign in")).to_be_visible()
 
 
-@pytest.mark.spec("WEB-MENU-2")
+@pytest.mark.spec("SR-102")
 def test_narrow_screen_moves_links_into_the_menu(website, signed_in_owner):
     website.set_viewport_size({"width": 400, "height": 800})
     open_page(website, "/")
@@ -79,7 +79,7 @@ def test_narrow_screen_moves_links_into_the_menu(website, signed_in_owner):
     expect(account_menu.get_by_role("menuitem", name="My devices")).to_be_visible()
 
 
-@pytest.mark.spec("WEB-GUARD-1")
+@pytest.mark.spec("SR-91")
 def test_signed_out_visitor_of_a_me_page_signs_in_and_returns(website, transactional_db, settings):
     settings.SOCIALACCOUNT_PROVIDERS = {"github": {"APP": {"client_id": "github-client", "secret": "s"}}}
     posted_forms = []
@@ -97,7 +97,7 @@ def test_signed_out_visitor_of_a_me_page_signs_in_and_returns(website, transacti
     assert parse_qs(posted_forms[0])["callback_url"] == ["/me/account"]
 
 
-@pytest.mark.spec("WEB-GUARD-2")
+@pytest.mark.spec("SR-91")
 def test_ended_session_on_a_me_page_goes_to_sign_in(website, signed_in_owner, paired_device):
     open_page(website, f"/me/devices/{paired_device.id}")
     expect(website.get_by_role("heading", name="Kodaňská window")).to_be_visible()
@@ -109,7 +109,7 @@ def test_ended_session_on_a_me_page_goes_to_sign_in(website, signed_in_owner, pa
     expect(website).to_have_url(sign_in_url_pattern(f"/me/devices/{paired_device.id}"))
 
 
-@pytest.mark.spec("WEB-ACC-1")
+@pytest.mark.spec("SR-76")
 def test_account_page_shows_the_account(website, signed_in_owner, paired_device):
     signed_in_owner.socialaccount_set.create(provider="github", uid="17", extra_data={"email": "jana@example.org"})
     signed_in_owner.socialaccount_set.create(provider="google", uid="42", extra_data={})
@@ -134,7 +134,7 @@ def start_account_deletion(website):
     return deletion_dialog
 
 
-@pytest.mark.spec("WEB-ACC-2")
+@pytest.mark.spec("SR-76")
 def test_account_deletion_step_one_can_be_cancelled(website, signed_in_owner, paired_device):
     LocalView.objects.create(slug="kodanska", title="Kodaňská", owner=signed_in_owner, area={})
     open_page(website, "/me/account")
@@ -150,7 +150,7 @@ def test_account_deletion_step_one_can_be_cancelled(website, signed_in_owner, pa
     assert User.objects.filter(pk=signed_in_owner.pk).exists()
 
 
-@pytest.mark.spec("WEB-ACC-3")
+@pytest.mark.spec("SR-76")
 def test_account_deletion_needs_the_typed_confirmation(website, signed_in_owner, paired_device):
     deletion_dialog = start_account_deletion(website)
     delete_button = deletion_dialog.get_by_role("button", name="Delete everything")
@@ -167,7 +167,7 @@ def test_account_deletion_needs_the_typed_confirmation(website, signed_in_owner,
     assert not User.objects.filter(pk=signed_in_owner.pk).exists()
 
 
-@pytest.mark.spec("WEB-ACC-4")
+@pytest.mark.spec("SR-76")
 def test_failed_account_deletion_keeps_the_dialog(website, signed_in_owner, paired_device):
     deletion_dialog = start_account_deletion(website)
     website.route("**/api/v1/me", lambda route: route.fulfill(status=500, body="{}"))
@@ -179,7 +179,7 @@ def test_failed_account_deletion_keeps_the_dialog(website, signed_in_owner, pair
     assert User.objects.filter(pk=signed_in_owner.pk).exists()
 
 
-@pytest.mark.spec("WEB-MYDEV-1")
+@pytest.mark.spec("SR-80")
 def test_my_devices_lists_own_devices(website, signed_in_owner, paired_device):
     Device.objects.create_paired(owner=User.objects.create_user(username="x"), name="Foreign", public_key=b"k" * 32)
     open_page(website, "/me")
@@ -192,7 +192,7 @@ def test_my_devices_lists_own_devices(website, signed_in_owner, paired_device):
     assert website.console_errors == []
 
 
-@pytest.mark.spec("WEB-MYDEV-1")
+@pytest.mark.spec("SR-80")
 def test_my_devices_without_devices_offers_adding_one(website, signed_in_owner):
     open_page(website, "/me")
 
@@ -200,7 +200,7 @@ def test_my_devices_without_devices_offers_adding_one(website, signed_in_owner):
     expect(website.get_by_role("button", name="Add device")).to_be_visible()
 
 
-@pytest.mark.spec("WEB-MYDEV-2")
+@pytest.mark.spec("SR-80")
 def test_device_states(website, signed_in_owner):
     now = timezone.now()
     for device_name, status, last_report_at in [
@@ -228,7 +228,7 @@ def test_device_states(website, signed_in_owner):
     expect(device_states.nth(4)).to_have_text("Reporting")
 
 
-@pytest.mark.spec("WEB-MYDEV-3")
+@pytest.mark.spec("SR-79")
 def test_public_switch_publishes_and_explains_once(website, signed_in_owner, paired_device):
     open_page(website, "/me")
 
@@ -239,7 +239,7 @@ def test_public_switch_publishes_and_explains_once(website, signed_in_owner, pai
     assert paired_device.is_public
 
 
-@pytest.mark.spec("WEB-MYDEV-3")
+@pytest.mark.spec("SR-79")
 def test_public_switch_is_disabled_for_a_blocked_device(website, signed_in_owner, paired_device):
     paired_device.status = Device.Status.BLOCKED
     paired_device.save()
@@ -248,7 +248,7 @@ def test_public_switch_is_disabled_for_a_blocked_device(website, signed_in_owner
     expect(website.get_by_test_id("public-switch").locator("input")).to_be_disabled()
 
 
-@pytest.mark.spec("WEB-MYDEV-3")
+@pytest.mark.spec("SR-79")
 def test_failed_public_switch_goes_back(website, signed_in_owner, paired_device):
     open_page(website, "/me")
     website.route(f"**/api/v1/me/devices/{paired_device.id}", lambda route: route.fulfill(status=500, body="{}"))
@@ -259,7 +259,7 @@ def test_failed_public_switch_goes_back(website, signed_in_owner, paired_device)
     expect(website.get_by_test_id("device-list-error")).to_be_visible()
 
 
-@pytest.mark.spec("WEB-MYDEV-4")
+@pytest.mark.spec("SR-80")
 def test_device_list_reloads(website, signed_in_owner):
     website.clock.install()
     open_page(website, "/me")
@@ -281,7 +281,7 @@ def create_pairing_link_in_dialog(website, device_name: str = ""):
     return add_dialog
 
 
-@pytest.mark.spec("WEB-ADD-1")
+@pytest.mark.spec("SR-78")
 def test_add_device_shows_link_code_and_countdown(website, signed_in_owner, settings):
     open_page(website, "/me")
 
@@ -294,7 +294,7 @@ def test_add_device_shows_link_code_and_countdown(website, signed_in_owner, sett
     expect(add_dialog).to_contain_text("Server")
 
 
-@pytest.mark.spec("WEB-ADD-2")
+@pytest.mark.spec("SR-78")
 def test_add_device_notices_the_pairing(website, signed_in_owner, client):
     open_page(website, "/me")
     add_dialog = create_pairing_link_in_dialog(website, "Window")
@@ -309,7 +309,7 @@ def test_add_device_notices_the_pairing(website, signed_in_owner, client):
     expect(website.get_by_test_id("device-row")).to_have_count(1)
 
 
-@pytest.mark.spec("WEB-ADD-2")
+@pytest.mark.spec("SR-78")
 def test_expired_link_offers_a_new_one(website, signed_in_owner):
     website.clock.install()
     open_page(website, "/me")
@@ -323,7 +323,7 @@ def test_expired_link_offers_a_new_one(website, signed_in_owner):
     expect(add_dialog.get_by_test_id("pairing-code")).not_to_have_text(first_code)
 
 
-@pytest.mark.spec("WEB-ADD-3")
+@pytest.mark.spec("SR-78")
 def test_closed_dialog_keeps_the_code_valid(website, signed_in_owner, client):
     open_page(website, "/me")
     add_dialog = create_pairing_link_in_dialog(website)
@@ -335,8 +335,8 @@ def test_closed_dialog_keeps_the_code_valid(website, signed_in_owner, client):
     assert post_pair(client, pairing_code, SimulatedDeviceKey()).status_code == 200
 
 
-@pytest.mark.spec("WEB-ADD-4")
-@pytest.mark.spec("WEB-DEVPG-5")
+@pytest.mark.spec("SR-78")
+@pytest.mark.spec("SR-80")
 def test_replace_key_creates_a_code_for_this_device(website, signed_in_owner, paired_device, client):
     open_page(website, f"/me/devices/{paired_device.id}")
 
@@ -351,7 +351,7 @@ def test_replace_key_creates_a_code_for_this_device(website, signed_in_owner, pa
     expect(replace_dialog).to_contain_text("Paired as Kodaňská window")
 
 
-@pytest.mark.spec("WEB-DEVPG-5")
+@pytest.mark.spec("SR-80")
 def test_replace_key_is_disabled_when_blocked(website, signed_in_owner, paired_device):
     paired_device.status = Device.Status.BLOCKED
     paired_device.save()
@@ -360,7 +360,7 @@ def test_replace_key_is_disabled_when_blocked(website, signed_in_owner, paired_d
     expect(website.get_by_role("button", name="Replace key")).to_be_disabled()
 
 
-@pytest.mark.spec("WEB-PAIRPG-1")
+@pytest.mark.spec("SR-78")
 def test_pairing_link_page_explains_where_the_link_belongs(website, transactional_db):
     looked_up_codes = []
     website.on("request", lambda request: "/pairing_codes/" in request.url and looked_up_codes.append(request.url))
@@ -374,7 +374,7 @@ def test_pairing_link_page_explains_where_the_link_belongs(website, transactiona
     assert website.console_errors == []
 
 
-@pytest.mark.spec("WEB-DEVPG-1")
+@pytest.mark.spec("SR-80")
 def test_device_page_renames_the_device(website, signed_in_owner, paired_device):
     open_page(website, f"/me/devices/{paired_device.id}")
 
@@ -391,7 +391,7 @@ def test_device_page_renames_the_device(website, signed_in_owner, paired_device)
     assert paired_device.name == "Kitchen window"
 
 
-@pytest.mark.spec("WEB-DEVPG-1")
+@pytest.mark.spec("SR-80")
 def test_escape_cancels_the_rename(website, signed_in_owner, paired_device):
     open_page(website, f"/me/devices/{paired_device.id}")
 
@@ -402,7 +402,7 @@ def test_escape_cancels_the_rename(website, signed_in_owner, paired_device):
     expect(website.get_by_role("heading", name="Kodaňská window")).to_be_visible()
 
 
-@pytest.mark.spec("WEB-DEVPG-2")
+@pytest.mark.spec("SR-80")
 def test_device_page_draws_zones_over_the_snapshot(website, signed_in_owner, paired_device, device_key, client):
     post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
     post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:30:00Z")
@@ -416,7 +416,7 @@ def test_device_page_draws_zones_over_the_snapshot(website, signed_in_owner, pai
     expect(scene_preview.get_by_test_id("out-arrow")).to_have_count(1)
 
 
-@pytest.mark.spec("WEB-DEVPG-2")
+@pytest.mark.spec("SR-80")
 def test_device_page_waits_for_the_first_snapshot(website, signed_in_owner, paired_device, device_key, client):
     website.clock.install()
     open_page(website, f"/me/devices/{paired_device.id}")
@@ -430,7 +430,7 @@ def test_device_page_waits_for_the_first_snapshot(website, signed_in_owner, pair
     expect(website.get_by_test_id("scene-preview").get_by_test_id("zone-line")).to_have_count(1)
 
 
-@pytest.mark.spec("WEB-DEVPG-3")
+@pytest.mark.spec("SR-80")
 def test_device_page_lists_counting_points(website, signed_in_owner, paired_device, device_key, client):
     post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
     open_page(website, f"/me/devices/{paired_device.id}")
@@ -441,7 +441,7 @@ def test_device_page_lists_counting_points(website, signed_in_owner, paired_devi
     expect(counting_point_rows.first).to_contain_text("Not placed")
 
 
-@pytest.mark.spec("WEB-DEVPG-4")
+@pytest.mark.spec("SR-80")
 @pytest.mark.parametrize(
     ("status", "banner_text"),
     [
@@ -457,7 +457,7 @@ def test_device_page_explains_unpaired_and_blocked(website, signed_in_owner, pai
     expect(website.get_by_test_id("device-banner")).to_contain_text(banner_text)
 
 
-@pytest.mark.spec("WEB-DEVPG-6")
+@pytest.mark.spec("SR-80")
 def test_device_deletion_needs_the_device_name(website, signed_in_owner, paired_device):
     open_page(website, f"/me/devices/{paired_device.id}")
 
@@ -475,7 +475,7 @@ def test_device_deletion_needs_the_device_name(website, signed_in_owner, paired_
     assert not Device.objects.filter(pk=paired_device.pk).exists()
 
 
-@pytest.mark.spec("WEB-DEVPG-7")
+@pytest.mark.spec("SR-80")
 def test_foreign_device_page_says_not_found(website, signed_in_owner):
     foreign_device = Device.objects.create_paired(
         owner=User.objects.create_user(username="x"), name="Foreign", public_key=b"k" * 32
@@ -497,7 +497,7 @@ def counting_point_row(website, point_name: str):
     )
 
 
-@pytest.mark.spec("WEB-DEVPG-8")
+@pytest.mark.spec("SR-88")
 def test_only_running_counting_points_can_be_placed(website, signed_in_owner, paired_device, device_key, client):
     report_renamed_zone(client, paired_device, device_key)
     post_snapshot(client, paired_device.id, device_key, "2026-11-05T15:30:00Z")
@@ -513,7 +513,7 @@ def test_only_running_counting_points_can_be_placed(website, signed_in_owner, pa
     assert website.console_errors == []
 
 
-@pytest.mark.spec("WEB-DEVPG-9")
+@pytest.mark.spec("SR-88")
 def test_placing_a_counting_point(website, signed_in_owner, paired_device, device_key, client):
     post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
     open_page(website, f"/me/devices/{paired_device.id}")
@@ -537,7 +537,7 @@ def test_placing_a_counting_point(website, signed_in_owner, paired_device, devic
     assert (placed_point.in_bearing_deg, placed_point.in_label, placed_point.out_label) == (30, "centre", "Vršovice")
 
 
-@pytest.mark.spec("WEB-DEVPG-9")
+@pytest.mark.spec("SR-88")
 def test_edit_placement_starts_at_the_placement(website, signed_in_owner, paired_device, device_key, client):
     post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
     paired_device.counting_points.update(lat=50.0697, lon=14.4589, in_bearing_deg=90)
@@ -555,7 +555,7 @@ def test_edit_placement_starts_at_the_placement(website, signed_in_owner, paired
     assert saved_placement == (50.0697, 14.4589, 75)
 
 
-@pytest.mark.spec("WEB-DEVPG-10")
+@pytest.mark.spec("SR-88")
 def test_point_to_check_explains_and_swaps(website, signed_in_owner, paired_device, device_key, client):
     post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
     paired_device.counting_points.update(
@@ -576,7 +576,7 @@ def test_point_to_check_explains_and_swaps(website, signed_in_owner, paired_devi
     assert (checked_point.in_bearing_deg, checked_point.in_label, checked_point.needs_check) == (270, "out", False)
 
 
-@pytest.mark.spec("WEB-DEVPG-11")
+@pytest.mark.spec("SR-89")
 def test_merging_a_renamed_zone_back(website, signed_in_owner, paired_device, device_key, client):
     report_renamed_zone(client, paired_device, device_key)
     open_page(website, f"/me/devices/{paired_device.id}")
@@ -591,7 +591,7 @@ def test_merging_a_renamed_zone_back(website, signed_in_owner, paired_device, de
     assert paired_device.counting_points.count() == 1
 
 
-@pytest.mark.spec("WEB-DEVPG-11")
+@pytest.mark.spec("SR-89")
 def test_refused_merge_shows_the_reason(website, signed_in_owner, paired_device, device_key, client):
     report_renamed_zone(client, paired_device, device_key)
     open_page(website, f"/me/devices/{paired_device.id}")
@@ -612,7 +612,7 @@ def test_refused_merge_shows_the_reason(website, signed_in_owner, paired_device,
     expect(merge_dialog).to_contain_text("the zones overlap in time")
 
 
-@pytest.mark.spec("WEB-DEVPG-12")
+@pytest.mark.spec("SR-89")
 def test_split_undoes_a_merge(website, signed_in_owner, paired_device, device_key, client):
     report_renamed_zone(client, paired_device, device_key)
     old_point, new_point = paired_device.counting_points.order_by("id")

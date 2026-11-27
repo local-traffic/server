@@ -42,8 +42,7 @@ def counting_point_card(website, point_name: str):
     return website.get_by_test_id("counting-point-card").filter(has=website.get_by_role("heading", name=point_name))
 
 
-@pytest.mark.spec("WEB-STAT-1")
-@pytest.mark.spec("WEB-STAT-3")
+@pytest.mark.spec("SR-85")
 def test_visitor_sees_the_public_camera_with_totals_and_chart(website, public_camera, paired_device):
     open_statistics(website, paired_device.id)
 
@@ -58,7 +57,7 @@ def test_visitor_sees_the_public_camera_with_totals_and_chart(website, public_ca
     assert website.console_errors == []
 
 
-@pytest.mark.spec("WEB-STAT-1")
+@pytest.mark.spec("SR-85")
 def test_unknown_device_is_not_found(website, transactional_db):
     open_statistics(website, "dev_unknown")
 
@@ -66,14 +65,14 @@ def test_unknown_device_is_not_found(website, transactional_db):
     expect(website.get_by_role("link", name="map", exact=True)).to_have_attribute("href", "/")
 
 
-@pytest.mark.spec("WEB-STAT-1")
+@pytest.mark.spec("SR-85")
 def test_private_device_is_not_found_for_visitors(website, private_unplaced_point):
     open_statistics(website, private_unplaced_point.id)
 
     expect(website.get_by_role("heading", name="Device not found")).to_be_visible()
 
 
-@pytest.mark.spec("WEB-STAT-1")
+@pytest.mark.spec("SR-85")
 def test_owner_sees_private_unplaced_points(website, client, device_owner, private_unplaced_point):
     sign_in_browser(website, client, device_owner)
     open_statistics(website, private_unplaced_point.id)
@@ -81,7 +80,7 @@ def test_owner_sees_private_unplaced_points(website, client, device_owner, priva
     expect(counting_point_card(website, "Back yard").get_by_test_id("total-in")).to_contain_text("7")
 
 
-@pytest.mark.spec("WEB-STAT-2")
+@pytest.mark.spec("SR-85")
 def test_six_hours_asks_for_five_minute_steps(website, public_camera, paired_device):
     open_statistics(website, paired_device.id)
     expect(counting_point_card(website, "Kodaňská").locator("canvas")).to_be_visible()
@@ -90,7 +89,7 @@ def test_six_hours_asks_for_five_minute_steps(website, public_camera, paired_dev
         website.get_by_role("button", name="6 hours").click()
 
 
-@pytest.mark.spec("WEB-STAT-4")
+@pytest.mark.spec("SR-85")
 def test_zone_change_is_listed_under_the_chart(website, client, paired_device, device_key, public_camera):
     moved_zones = [line_zone("Kodaňská", geometry=((0.22, 0.52), (0.82, 0.52)))]
     moved_at = format_utc(datetime.now(UTC) - timedelta(minutes=30))
@@ -101,7 +100,7 @@ def test_zone_change_is_listed_under_the_chart(website, client, paired_device, d
     expect(counting_point_card(website, "Kodaňská").get_by_test_id("zone-changes")).to_contain_text("zone moved at")
 
 
-@pytest.mark.spec("WEB-STAT-5")
+@pytest.mark.spec("SR-85")
 def test_counts_reload_every_minute(website, public_camera, paired_device):
     website.clock.install()
     open_statistics(website, paired_device.id)
@@ -111,7 +110,7 @@ def test_counts_reload_every_minute(website, public_camera, paired_device):
         website.clock.run_for(61_000)
 
 
-@pytest.mark.spec("WEB-STAT-6")
+@pytest.mark.spec("SR-85")
 def test_device_without_counting_points_says_so(website, paired_device, transactional_db):
     paired_device.is_public = True
     paired_device.save()
@@ -121,7 +120,7 @@ def test_device_without_counting_points_says_so(website, paired_device, transact
     expect(website.get_by_test_id("no-counting-points")).to_contain_text("No counting points yet")
 
 
-@pytest.mark.spec("WEB-STAT-7")
+@pytest.mark.spec("SR-85")
 def test_owner_device_page_links_the_statistics(website, client, device_owner, private_unplaced_point):
     sign_in_browser(website, client, device_owner)
     website.goto(f"{website.base_url}/me/devices/{private_unplaced_point.id}")
@@ -131,7 +130,7 @@ def test_owner_device_page_links_the_statistics(website, client, device_owner, p
     expect(website).to_have_url(re.compile(rf"/d/{private_unplaced_point.id}$"))
 
 
-@pytest.mark.spec("WEB-STAT-7")
+@pytest.mark.spec("SR-85")
 def test_camera_panel_links_the_statistics(website, public_camera, paired_device):
     website.goto(f"{website.base_url}/?point={public_camera.id}")
 

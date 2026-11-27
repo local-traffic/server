@@ -30,7 +30,7 @@ DJANGO_SETTINGS_MODULE = "api.settings"
 testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
-    "spec(rule_id): the docs/ rule or knowledge graph SR this test proves",
+    "spec(sr_id): the knowledge graph SR this test proves",
     "ui: Playwright tests of the built website (scripts/check.sh --ui)",
 ]
 addopts = "-q --strict-markers -m 'not ui'"

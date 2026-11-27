@@ -95,7 +95,7 @@ def sign_in(client, provider: str, callback_url: str = "/"):
     return finish_sign_in(client, provider, start_sign_in(client, provider, callback_url))
 
 
-@pytest.mark.spec("WEB-SIGNIN-1")
+@pytest.mark.spec("SR-75")
 def test_github_sign_in_creates_the_account_and_returns_to_the_page(client, db, configured_providers, fake_providers):
     authorize_url = start_sign_in(client, "github", "/?point=3")
     callback_response = finish_sign_in(client, "github", authorize_url)
@@ -112,7 +112,7 @@ def test_github_sign_in_creates_the_account_and_returns_to_the_page(client, db, 
     }
 
 
-@pytest.mark.spec("WEB-SIGNIN-1")
+@pytest.mark.spec("SR-75")
 def test_google_sign_in_uses_given_and_family_name(client, db, configured_providers, fake_providers):
     sign_in(client, "google")
 
@@ -121,7 +121,7 @@ def test_google_sign_in_uses_given_and_family_name(client, db, configured_provid
     assert client.get("/api/v1/session").json()["display_name"] == "Jana N."
 
 
-@pytest.mark.spec("WEB-SIGNIN-2")
+@pytest.mark.spec("SR-75")
 def test_github_account_without_any_email_signs_in_without_a_signup_step(client, db, configured_providers, monkeypatch):
     no_email_session = FakeProviderSession(github_user=GITHUB_USER | {"name": None}, github_emails=[])
     monkeypatch.setattr(
@@ -133,7 +133,7 @@ def test_github_account_without_any_email_signs_in_without_a_signup_step(client,
     assert client.get("/api/v1/session").json()["display_name"] == "jana-n"
 
 
-@pytest.mark.spec("WEB-SIGNIN-3")
+@pytest.mark.spec("SR-75")
 def test_signing_in_again_uses_the_same_account(client, db, configured_providers, fake_providers):
     sign_in(client, "github")
     client.logout()
@@ -143,7 +143,7 @@ def test_signing_in_again_uses_the_same_account(client, db, configured_providers
     assert User.objects.count() == 1
 
 
-@pytest.mark.spec("WEB-SIGNIN-3")
+@pytest.mark.spec("SR-75")
 def test_google_and_github_with_the_same_verified_email_are_one_account(
     client, db, configured_providers, fake_providers
 ):
@@ -156,7 +156,7 @@ def test_google_and_github_with_the_same_verified_email_are_one_account(
     assert sorted(User.objects.get().socialaccount_set.values_list("provider", flat=True)) == ["github", "google"]
 
 
-@pytest.mark.spec("WEB-SIGNIN-4")
+@pytest.mark.spec("SR-75")
 def test_cancelled_sign_in_returns_to_the_page_with_an_error(client, db, configured_providers, fake_providers):
     authorize_url = start_sign_in(client, "github")
     state = parse_qs(authorize_url.query)["state"][0]
@@ -169,7 +169,7 @@ def test_cancelled_sign_in_returns_to_the_page_with_an_error(client, db, configu
     assert client.get("/api/v1/session").json()["is_signed_in"] is False
 
 
-@pytest.mark.spec("WEB-SIGNIN-5")
+@pytest.mark.spec("SR-75")
 def test_sign_in_never_returns_to_another_site(client, db, configured_providers, fake_providers):
     redirect_response = client.post(
         "/_allauth/browser/v1/auth/provider/redirect",
@@ -181,7 +181,7 @@ def test_sign_in_never_returns_to_another_site(client, db, configured_providers,
     assert "evil.example" not in redirect_response["Location"]
 
 
-@pytest.mark.spec("WEB-SIGNIN-6")
+@pytest.mark.spec("SR-75")
 def test_session_lists_only_configured_providers(client, db, settings):
     settings.SOCIALACCOUNT_PROVIDERS = {
         "github": {"APP": {"client_id": "github-client", "secret": "s"}},
@@ -191,7 +191,7 @@ def test_session_lists_only_configured_providers(client, db, settings):
     assert client.get("/api/v1/session").json()["providers"] == ["github"]
 
 
-@pytest.mark.spec("WEB-SIGNIN-6")
+@pytest.mark.spec("SR-75")
 def test_unconfigured_provider_cannot_be_started(client, db, settings):
     settings.SOCIALACCOUNT_PROVIDERS = {"github": {"APP": {"client_id": "", "secret": ""}}}
 
@@ -202,7 +202,7 @@ def test_unconfigured_provider_cannot_be_started(client, db, settings):
     assert "github.com" not in redirect_response.get("Location", "")
 
 
-@pytest.mark.spec("WEB-SIGNIN-3")
+@pytest.mark.spec("SR-75")
 def test_unverified_github_email_never_signs_into_an_existing_account(client, db, configured_providers, monkeypatch):
     unverified_session = FakeProviderSession(
         github_emails=[{"email": "jana@example.org", "primary": True, "verified": False}]
@@ -225,7 +225,7 @@ def test_unverified_github_email_never_signs_into_an_existing_account(client, db
 PROXIED_SITE_HOST = "localtraffic.example"
 
 
-@pytest.mark.spec("WEB-SIGNIN-7")
+@pytest.mark.spec("SR-75")
 def test_sign_in_behind_the_https_proxy_passes_csrf_and_gets_an_https_callback(db, configured_providers, settings):
     settings.ALLOWED_HOSTS = [PROXIED_SITE_HOST]
     browser_behind_proxy = Client(enforce_csrf_checks=True, HTTP_HOST=PROXIED_SITE_HOST, HTTP_X_FORWARDED_PROTO="https")
