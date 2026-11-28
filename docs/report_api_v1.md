@@ -15,6 +15,9 @@ Base URL: `<server>/api/report/v1/`. All endpoints are `POST`. Pairing (`pair`, 
 - **RPT-ENC-2** Times are RFC 3339 in UTC with `Z` (`2026-11-05T14:35:07.412Z`; fractional seconds optional).
   Anything else → `400 invalid_field`.
 - **RPT-ENC-3** Unknown fields anywhere in a body are ignored, and kept in the stored raw request.
+- **RPT-CLS-1** Class names are COCO names of road users only: `bicycle`, `bus`, `car`, `dog`, `motorcycle`,
+  `person`, `train` (trams are detected as trains), `truck`. Any other class in `counts`, the histograms or
+  `trigger_classes` → `400 invalid_field`. The device counts other classes only locally.
 
 ## Authentication
 Headers on every request except `pair` (which hands out the token, see [pairing.md](pairing.md)):
@@ -79,7 +82,7 @@ Content-Type: application/json | image/jpeg
 - **RPT-BKT-3** `observed_s` is an integer `0 ≤ observed_s ≤ duration_s`: seconds of the window the device was
   running and reading frames. A window the device was off for has no bucket at all.
 - **RPT-BKT-4** `counts`: keys `in` / `out` for line zones, `zone_enter` / `zone_exit` for polygon zones (any
-  subset, `{}` for no traffic); inner keys are class names (non-empty, ≤ 32 characters), values integers ≥ 0.
+  subset, `{}` for no traffic); inner keys are class names (RPT-CLS-1), values integers ≥ 0.
   Wrong keys for the zone type → `400 invalid_field`.
 - **RPT-BKT-5** `zone_set_hash` must name a zone set stored for this device or sent in the same request, else the
   whole request is `409 unknown_zone_set`. `zone_name` must be a zone of that set,
@@ -132,7 +135,7 @@ A request carries the zone sets its buckets refer to; there is no separate endpo
 - `active_from`: when the device started using this zone set (not when it was sent; the device may have been
   offline).
 - `geometry`: points normalized to the frame, `0 ≤ x, y ≤ 1`. Line: exactly 2 points; polygon: 3 or more.
-- `trigger_classes`: list of class names counted, or `null` for all.
+- `trigger_classes`: list of class names counted (RPT-CLS-1), or `null` for all of them.
 - **RPT-ZON-1** Zone names are non-empty, at most 100 characters, unique within the set; `type` is `line` or
   `polygon`; geometry as above, at most 100 points per zone and 100 zones per set. Violations → `400 invalid_field`.
 - **RPT-ZON-2** First time a hash is seen for the device: store the zone set. Same hash again with the same content

@@ -36,6 +36,7 @@ def test_new_zone_set_is_stored(client, paired_device, device_token):
         [line_zone("Main", geometry=((0.1, 0.1), (1.2, 0.2)))],
         [{"name": "Main", "type": "circle", "geometry": [[0.1, 0.1]], "trigger_classes": None}],
         [polygon_zone("Area", geometry=[(0.5, index / 200) for index in range(101)])],
+        [line_zone("Main", trigger_classes=["car", "cat"])],
     ],
     ids=[
         "duplicate-name",
@@ -46,6 +47,7 @@ def test_new_zone_set_is_stored(client, paired_device, device_token):
         "outside-frame",
         "type",
         "101-points",
+        "non-traffic-class",
     ],
 )
 def test_invalid_zone_set_is_rejected(client, paired_device, device_token, invalid_zones):

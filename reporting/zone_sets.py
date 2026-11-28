@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from devices.models import Device
 from devices.zone_lifecycle import apply_zone_set_activation
-from reporting.envelope import UtcTimestamp
+from reporting.envelope import ReportedClass, UtcTimestamp
 from reporting.models import ZoneSet, ZoneSetActivation
 from reporting.rejections import ReportRejection
 
@@ -18,7 +18,7 @@ class ZoneDefinition(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     type: Literal["line", "polygon"]
     geometry: list[tuple[NormalizedCoordinate, NormalizedCoordinate]] = Field(max_length=MAX_POINTS_PER_ZONE)
-    trigger_classes: list[Annotated[str, Field(min_length=1, max_length=32)]] | None = None
+    trigger_classes: list[ReportedClass] | None = None
 
     @model_validator(mode="after")
     def check_point_count(self) -> "ZoneDefinition":

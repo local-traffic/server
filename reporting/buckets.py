@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, StrictInt, model_validator
 
 from devices.models import Device, Zone
 from measurements.models import CountBucket, CountBucketConflict
-from reporting.envelope import ReportEnvelope, UtcTimestamp, validate_report_body
+from reporting.envelope import ReportedClass, ReportEnvelope, UtcTimestamp, validate_report_body
 from reporting.models import ReportRequest, ZoneSet
 from reporting.rejections import ReportRejection, invalid_field
 from reporting.zone_sets import ReportedZoneSet, activate_zone_set
@@ -19,11 +19,10 @@ COUNT_KEYS_BY_ZONE_TYPE = {"line": {"in", "out"}, "polygon": {"zone_enter", "zon
 MAX_SPEED_BINS = 40
 MAX_NOISE_BINS = 30
 
-ClassName = Annotated[str, Field(min_length=1, max_length=32)]
 CountKey = Literal["in", "out", "zone_enter", "zone_exit"]
 VehicleNumber = Annotated[StrictInt, Field(ge=0)]
-SpeedHistogram = dict[CountKey, dict[ClassName, Annotated[list[VehicleNumber], Field(max_length=MAX_SPEED_BINS)]]]
-NoiseHistogram = dict[CountKey, dict[ClassName, Annotated[list[VehicleNumber], Field(max_length=MAX_NOISE_BINS)]]]
+SpeedHistogram = dict[CountKey, dict[ReportedClass, Annotated[list[VehicleNumber], Field(max_length=MAX_SPEED_BINS)]]]
+NoiseHistogram = dict[CountKey, dict[ReportedClass, Annotated[list[VehicleNumber], Field(max_length=MAX_NOISE_BINS)]]]
 
 
 class CountBucketReport(BaseModel):
@@ -32,7 +31,7 @@ class CountBucketReport(BaseModel):
     start: UtcTimestamp
     duration_s: Literal[300]
     observed_s: StrictInt = Field(ge=0, le=BUCKET_DURATION_S)
-    counts: dict[CountKey, dict[ClassName, VehicleNumber]]
+    counts: dict[CountKey, dict[ReportedClass, VehicleNumber]]
     speed_histogram: SpeedHistogram | None = None
     noise_histogram: NoiseHistogram | None = None
 
