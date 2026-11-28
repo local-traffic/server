@@ -6,12 +6,14 @@ from pydantic import BaseModel, Field, StrictInt, model_validator
 
 from devices.models import Device, Zone
 from measurements.models import CountBucket, CountBucketConflict
-from reporting.envelope import DeviceReportEnvelope, UtcTimestamp, validate_report_body
+from reporting.envelope import ReportEnvelope, UtcTimestamp, validate_report_body
 from reporting.models import ReportRequest, ZoneSet
 from reporting.rejections import ReportRejection, invalid_field
+from reporting.zone_sets import ReportedZoneSet, activate_zone_set
 
 BUCKET_DURATION_S = 300
 MAX_BUCKETS_PER_REQUEST = 288
+MAX_ZONE_SETS_PER_REQUEST = 50
 MAX_FUTURE_START = timedelta(minutes=5)
 COUNT_KEYS_BY_ZONE_TYPE = {"line": {"in", "out"}, "polygon": {"zone_enter", "zone_exit"}}
 MAX_SPEED_BINS = 40
@@ -41,8 +43,9 @@ class CountBucketReport(BaseModel):
         return self
 
 
-class CountBucketsReport(DeviceReportEnvelope):
-    buckets: list[CountBucketReport] = Field(min_length=1)
+class CountBucketsReport(ReportEnvelope):
+    zone_sets: list[ReportedZoneSet] = Field(default_factory=list, max_length=MAX_ZONE_SETS_PER_REQUEST)
+    buckets: list[CountBucketReport] = Field(default_factory=list)
 
 
 def reject_too_many_buckets(buckets_body: dict) -> None:
@@ -58,7 +61,7 @@ def load_zone_sets(device: Device, bucket_reports: list[CountBucketReport]) -> d
         for zone_set in ZoneSet.objects.filter(device=device, zone_set_hash__in=referenced_hashes)
     }
     if referenced_hashes - zone_sets_by_hash.keys():
-        raise ReportRejection(409, "unknown_zone_set", "send the zone set with POST zones first")
+        raise ReportRejection(409, "unknown_zone_set", "send the zone set in zone_sets with its buckets")
     return zone_sets_by_hash
 
 
@@ -122,7 +125,12 @@ def store_bucket(device: Device, zone: Zone, bucket_report: CountBucketReport, r
 
 def receive_buckets(device: Device, buckets_body: dict, report_request: ReportRequest) -> dict:
     reject_too_many_buckets(buckets_body)
-    bucket_reports = validate_report_body(CountBucketsReport, buckets_body).buckets
+    buckets_report = validate_report_body(CountBucketsReport, buckets_body)
+    stored_zone_set_count = sum(
+        activate_zone_set(device, reported_zone_set, report_request.received_at)
+        for reported_zone_set in buckets_report.zone_sets
+    )
+    bucket_reports = buckets_report.buckets
     zone_sets_by_hash = load_zone_sets(device, bucket_reports)
     resolved_zones = [
         resolve_bucket_zone(
@@ -133,4 +141,4 @@ def receive_buckets(device: Device, buckets_body: dict, report_request: ReportRe
     bucket_outcome_counts = {"accepted": 0, "duplicates": 0, "conflicts": 0}
     for zone, bucket_report in zip(resolved_zones, bucket_reports, strict=True):
         bucket_outcome_counts[store_bucket(device, zone, bucket_report, report_request)] += 1
-    return bucket_outcome_counts
+    return bucket_outcome_counts | {"zone_sets_stored": stored_zone_set_count}

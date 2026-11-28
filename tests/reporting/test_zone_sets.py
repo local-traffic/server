@@ -1,8 +1,7 @@
 import pytest
 
 from reporting.models import ZoneSet, ZoneSetActivation
-from tests.device_signing import post_signed_json
-from tests.report_bodies import build_zone_set_body, line_zone, polygon_zone, post_zone_set
+from tests.report_bodies import count_bucket, line_zone, polygon_zone, post_buckets, post_zone_set, reported_zone_set
 
 FIRST_ACTIVATION = "2026-11-05T14:00:00Z"
 LATER_ACTIVATION = "2026-11-05T15:00:00Z"
@@ -14,11 +13,11 @@ def assert_invalid_zone_set(zone_set_response):
 
 
 @pytest.mark.spec("SR-62")
-def test_new_zone_set_is_stored(client, paired_device, device_key):
-    zone_set_response = post_zone_set(client, paired_device, device_key, [line_zone("Main")], FIRST_ACTIVATION)
+def test_new_zone_set_is_stored(client, paired_device, device_token):
+    zone_set_response = post_zone_set(client, device_token, [line_zone("Main")], FIRST_ACTIVATION)
 
     assert zone_set_response.status_code == 200
-    assert zone_set_response.json()["stored"] is True
+    assert zone_set_response.json()["zone_sets_stored"] == 1
     assert zone_set_response.json()["device_status"] == "active"
     stored_zone_set = ZoneSet.objects.get()
     assert stored_zone_set.zones[0]["name"] == "Main"
@@ -49,56 +48,78 @@ def test_new_zone_set_is_stored(client, paired_device, device_key):
         "101-points",
     ],
 )
-def test_invalid_zone_set_is_rejected(client, paired_device, device_key, invalid_zones):
-    assert_invalid_zone_set(post_zone_set(client, paired_device, device_key, invalid_zones, FIRST_ACTIVATION))
+def test_invalid_zone_set_is_rejected(client, paired_device, device_token, invalid_zones):
+    assert_invalid_zone_set(post_zone_set(client, device_token, invalid_zones, FIRST_ACTIVATION))
     assert not ZoneSet.objects.exists()
 
 
 @pytest.mark.spec("SR-62")
-def test_zone_set_without_zones_is_valid(client, paired_device, device_key):
-    assert post_zone_set(client, paired_device, device_key, [], FIRST_ACTIVATION).status_code == 200
+def test_zone_set_without_zones_is_valid(client, paired_device, device_token):
+    assert post_zone_set(client, device_token, [], FIRST_ACTIVATION).status_code == 200
 
 
 @pytest.mark.spec("SR-62")
-def test_same_zone_set_and_time_again_is_a_duplicate(client, paired_device, device_key):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], FIRST_ACTIVATION)
+def test_same_zone_set_and_time_again_is_a_duplicate(client, paired_device, device_token):
+    post_zone_set(client, device_token, [line_zone("Main")], FIRST_ACTIVATION)
 
-    repeated_response = post_zone_set(client, paired_device, device_key, [line_zone("Main")], FIRST_ACTIVATION)
+    repeated_response = post_zone_set(client, device_token, [line_zone("Main")], FIRST_ACTIVATION)
 
     assert repeated_response.status_code == 200
-    assert repeated_response.json()["stored"] is False
+    assert repeated_response.json()["zone_sets_stored"] == 0
     assert ZoneSetActivation.objects.count() == 1
 
 
 @pytest.mark.spec("SR-62")
-def test_returning_to_an_earlier_zone_set_adds_an_activation(client, paired_device, device_key):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], FIRST_ACTIVATION)
-    post_zone_set(client, paired_device, device_key, [line_zone("Other")], "2026-11-05T14:30:00Z")
+def test_returning_to_an_earlier_zone_set_adds_an_activation(client, paired_device, device_token):
+    post_zone_set(client, device_token, [line_zone("Main")], FIRST_ACTIVATION)
+    post_zone_set(client, device_token, [line_zone("Other")], "2026-11-05T14:30:00Z")
 
-    back_response = post_zone_set(client, paired_device, device_key, [line_zone("Main")], LATER_ACTIVATION)
+    back_response = post_zone_set(client, device_token, [line_zone("Main")], LATER_ACTIVATION)
 
-    assert back_response.json()["stored"] is True
+    assert back_response.json()["zone_sets_stored"] == 1
     assert ZoneSet.objects.count() == 2
     assert ZoneSetActivation.objects.count() == 3
 
 
 @pytest.mark.spec("SR-62")
-def test_same_hash_with_other_content_is_a_conflict(client, paired_device, device_key):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], FIRST_ACTIVATION)
-    conflicting_body = build_zone_set_body(paired_device.id, [line_zone("Main")], LATER_ACTIVATION)
-    conflicting_body["zones"] = [line_zone("Renamed")]
+def test_same_hash_with_other_content_is_a_conflict(client, paired_device, device_token):
+    post_zone_set(client, device_token, [line_zone("Main")], FIRST_ACTIVATION)
+    conflicting_zone_set = reported_zone_set([line_zone("Main")], LATER_ACTIVATION) | {"zones": [line_zone("Renamed")]}
 
-    conflict_response = post_signed_json(client, "zones", conflicting_body, device_key, paired_device.id)
+    conflict_response = post_buckets(client, device_token, [], zone_sets=[conflicting_zone_set])
 
     assert conflict_response.status_code == 409
     assert conflict_response.json()["error"] == "zone_set_conflict"
 
 
 @pytest.mark.spec("SR-62")
-def test_activation_older_than_the_latest_is_out_of_order(client, paired_device, device_key):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], LATER_ACTIVATION)
+def test_activation_older_than_the_latest_is_out_of_order(client, paired_device, device_token):
+    post_zone_set(client, device_token, [line_zone("Main")], LATER_ACTIVATION)
 
-    late_response = post_zone_set(client, paired_device, device_key, [line_zone("Other")], FIRST_ACTIVATION)
+    late_response = post_zone_set(client, device_token, [line_zone("Other")], FIRST_ACTIVATION)
 
     assert late_response.status_code == 409
     assert late_response.json()["error"] == "zone_set_out_of_order"
+
+
+@pytest.mark.spec("SR-62")
+def test_buckets_of_a_zone_set_sent_in_the_same_request_are_accepted(client, paired_device, device_token):
+    zone_set = reported_zone_set([line_zone("Main")], FIRST_ACTIVATION)
+    bucket = count_bucket("Main", zone_set["zone_set_hash"], "2026-11-05T14:05:00Z")
+
+    bucket_response = post_buckets(client, device_token, [bucket], zone_sets=[zone_set])
+
+    assert bucket_response.status_code == 200
+    assert bucket_response.json()["accepted"] == 1
+    assert bucket_response.json()["zone_sets_stored"] == 1
+
+
+@pytest.mark.spec("SR-62")
+def test_rejected_bucket_does_not_store_its_zone_set(client, paired_device, device_token):
+    zone_set = reported_zone_set([line_zone("Main")], FIRST_ACTIVATION)
+    bucket_of_unknown_zone = count_bucket("Other", zone_set["zone_set_hash"], "2026-11-05T14:05:00Z")
+
+    bucket_response = post_buckets(client, device_token, [bucket_of_unknown_zone], zone_sets=[zone_set])
+
+    assert bucket_response.status_code == 400
+    assert not ZoneSet.objects.exists()

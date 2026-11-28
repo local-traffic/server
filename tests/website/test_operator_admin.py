@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from django.test import Client
 
 from devices.models import Device, RevokedDeviceKey
-from tests.device_signing import post_snapshot
+from tests.device_tokens import post_snapshot
 from tests.report_bodies import count_bucket, hash_zone_set, line_zone, post_buckets, post_zone_set
 
 ZONES = [line_zone("Main")]
@@ -23,11 +23,11 @@ def operator_client(db) -> Client:
 
 
 @pytest.fixture
-def reporting_device(client, paired_device, device_key):
-    post_zone_set(client, paired_device, device_key, ZONES, "2026-11-05T14:00:00Z")
+def reporting_device(client, paired_device, device_token):
+    post_zone_set(client, device_token, ZONES, "2026-11-05T14:00:00Z")
     bucket = count_bucket("Main", hash_zone_set(ZONES, {"width": 1280, "height": 720}), "2026-11-05T14:05:00Z")
-    post_buckets(client, paired_device, device_key, [bucket])
-    post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:06:00Z")
+    post_buckets(client, device_token, [bucket])
+    post_snapshot(client, device_token, "2026-11-05T14:06:00Z")
     return paired_device
 
 
@@ -88,11 +88,11 @@ def test_append_only_rows_are_read_only_in_admin(operator_client, reporting_devi
 
 
 @pytest.mark.spec("SR-82")
-def test_conflicting_buckets_are_listed(operator_client, client, reporting_device, device_key):
+def test_conflicting_buckets_are_listed(operator_client, client, reporting_device, device_token):
     changed_bucket = count_bucket(
         "Main", hash_zone_set(ZONES, {"width": 1280, "height": 720}), "2026-11-05T14:05:00Z", {"in": {"car": 50}}
     )
-    post_buckets(client, reporting_device, device_key, [changed_bucket])
+    post_buckets(client, device_token, [changed_bucket])
 
     conflict_page = operator_client.get("/admin/measurements/countbucketconflict/")
 
@@ -101,9 +101,9 @@ def test_conflicting_buckets_are_listed(operator_client, client, reporting_devic
 
 
 @pytest.mark.spec("SR-83")
-def test_zone_names_from_devices_are_escaped_in_the_admin(operator_client, client, paired_device, device_key):
-    post_zone_set(client, paired_device, device_key, [line_zone("<script>alert(1)</script>")], "2026-11-05T14:00:00Z")
-    post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:06:00Z")
+def test_zone_names_from_devices_are_escaped_in_the_admin(operator_client, client, paired_device, device_token):
+    post_zone_set(client, device_token, [line_zone("<script>alert(1)</script>")], "2026-11-05T14:00:00Z")
+    post_snapshot(client, device_token, "2026-11-05T14:06:00Z")
 
     page_html = operator_client.get(f"/admin/devices/device/{paired_device.id}/change/").content.decode()
 

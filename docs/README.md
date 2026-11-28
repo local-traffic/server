@@ -11,14 +11,14 @@ knowledge graph of the edge repository (`knowledge_graph/`, `wl outline`).
 | # | document | answers |
 |---|---|---|
 | 1 | [architecture.md](architecture.md) | components and stack |
-| 2 | [report_api_v1.md](report_api_v1.md) | the device → server contract: signing, endpoints, bodies, errors, versions |
+| 2 | [report_api_v1.md](report_api_v1.md) | the device → server contract: authentication, endpoints, bodies, errors, versions |
 | 3 | [pairing.md](pairing.md) | how a device joins an owner, and how it leaves |
 | 4 | [zone_lifecycle.md](zone_lifecycle.md) | how zone changes on a device map onto public counting points; merge |
 | 5 | [website_api.md](website_api.md) | `/api/v1` for the browser, website pages, operator admin |
 | 6 | [operations.md](operations.md) | running locally with Podman, later on a VPS |
 
 ## Rule IDs
-Rules keep their ID in bold, e.g. **RPT-SIG-2**; the SR node that the rule details cites it in its text
+Rules keep their ID in bold, e.g. **RPT-AUTH-2**; the SR node that the rule details cites it in its text
 (`wl show SR-61`). Tests name the SR they prove: `@pytest.mark.spec("SR-61")`. Rule IDs are never reused.
 
 | prefix | document |

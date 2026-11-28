@@ -67,16 +67,16 @@ def format_utc(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def report_public_camera(client, device, device_key, zone_name: str, placement: dict, counts: dict):
+def report_public_camera(client, device, device_token, zone_name: str, placement: dict, counts: dict):
     """Pairs nothing new: reports one zone with 12 windows of the given counts and places its counting point."""
     zones = [line_zone(zone_name)]
     activation = format_utc(datetime.now(UTC) - timedelta(hours=3))
-    assert post_zone_set(client, device, device_key, zones, activation).status_code == 200
+    assert post_zone_set(client, device_token, zones, activation).status_code == 200
     zones_hash = hash_zone_set(zones, FRAME)
     buckets = [
         count_bucket(zone_name, zones_hash, format_utc(start), counts) for start in five_minute_window_starts(12)
     ]
-    assert post_buckets(client, device, device_key, buckets).status_code == 200
+    assert post_buckets(client, device_token, buckets).status_code == 200
     counting_point = Zone.objects.get(device=device, name=zone_name, ended_at=None).counting_point
     for field_name, value in placement.items():
         setattr(counting_point, field_name, value)

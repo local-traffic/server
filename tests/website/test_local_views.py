@@ -23,7 +23,7 @@ def public_points(paired_device, device_owner):
     other_owner_device = Device.objects.create_paired(
         owner=Device._meta.get_field("owner").related_model.objects.create_user(username="petr"),
         name="Neighbour",
-        public_key=b"n" * 32,
+        token_hash="n" * 64,
     )
     other_owner_device.is_public = True
     other_owner_device.save()

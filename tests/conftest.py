@@ -2,7 +2,7 @@ import pytest
 from django.contrib.auth.models import User
 
 from devices.models import Device
-from tests.device_signing import SimulatedDeviceKey
+from tests.device_tokens import SimulatedDeviceToken
 
 
 @pytest.fixture(autouse=True)
@@ -20,12 +20,10 @@ def device_owner(db) -> User:
 
 
 @pytest.fixture
-def device_key() -> SimulatedDeviceKey:
-    return SimulatedDeviceKey()
+def device_token() -> SimulatedDeviceToken:
+    return SimulatedDeviceToken()
 
 
 @pytest.fixture
-def paired_device(device_owner, device_key) -> Device:
-    return Device.objects.create_paired(
-        owner=device_owner, name="Kodaňská window", public_key=device_key.public_key_bytes
-    )
+def paired_device(device_owner, device_token) -> Device:
+    return Device.objects.create_paired(owner=device_owner, name="Kodaňská window", token_hash=device_token.token_hash)

@@ -1,7 +1,6 @@
 {
   "format": "report/1.0",
   "pairing_code": "<pairing_code>",
-  "public_key": "<public_key>",
   "sent_at": "2026-11-05T14:10:00.000Z",
   "software": {"version": "0.1.0", "commit": "84f79ce"},
   "clock": {"is_ntp_synced": true}

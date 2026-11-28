@@ -1,5 +1,3 @@
-import base64
-import binascii
 import json
 import re
 from datetime import datetime
@@ -11,7 +9,6 @@ from reporting.rejections import ReportRejection, invalid_field
 
 UTC_TIMESTAMP_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z")
 SUPPORTED_FORMAT_PATTERN = re.compile(r"report/1\.\d+")
-ED25519_PUBLIC_KEY_BYTES = 32
 
 
 def parse_utc_timestamp(timestamp_text: object) -> datetime:
@@ -24,16 +21,6 @@ def check_report_format(report_format: str) -> str:
     if not SUPPORTED_FORMAT_PATTERN.fullmatch(report_format):
         raise ValueError("format must be report/1.<minor> on /api/report/v1/")
     return report_format
-
-
-def decode_public_key(public_key_base64: object) -> bytes:
-    try:
-        public_key_bytes = base64.b64decode(str(public_key_base64), validate=True)
-    except binascii.Error as decode_error:
-        raise ValueError("public_key is not base64") from decode_error
-    if len(public_key_bytes) != ED25519_PUBLIC_KEY_BYTES:
-        raise ValueError("public_key must be 32 bytes")
-    return public_key_bytes
 
 
 UtcTimestamp = Annotated[datetime, BeforeValidator(parse_utc_timestamp)]
@@ -58,13 +45,8 @@ class ReportEnvelope(BaseModel):
     clock: ClockStatus | None = None
 
 
-class DeviceReportEnvelope(ReportEnvelope):
-    device_id: str = Field(max_length=20)
-
-
 class PairRequest(ReportEnvelope):
     pairing_code: str = Field(max_length=20)
-    public_key: Annotated[bytes, BeforeValidator(decode_public_key)]
 
 
 def parse_json_object(body_bytes: bytes) -> dict:

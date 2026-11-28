@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Server for localtraffic.live: devices (the `local-traffic` edge app on Raspberry Pis) report signed traffic counts,
+Server for localtraffic.live: devices (the `local-traffic` edge app on Raspberry Pis) report traffic counts,
 the website publishes them. Django + Django Ninja + PostgreSQL (Podman), Vue website in `frontend/`.
 
 ## Start here
@@ -36,8 +36,8 @@ npm --prefix frontend ci && npm --prefix frontend run dev   # Vite on :3000, pro
 - `tests/` mirrors the apps (`tests/reporting/test_buckets.py`, …); pytest-django against the Postgres container.
 - Test through the HTTP API with Django's test client wherever the rule is seen from outside; model-level tests
   only for rules without an endpoint (cascades, lifecycle internals).
-- Devices sign real Ed25519 signatures with keys generated in the test (`tests/device_signing.py`); never mock
-  the verification.
+- Devices send real bearer tokens whose hash is stored on the device row (`tests/device_tokens.py`); never mock
+  the token check.
 - "Now" comes from `django.utils.timezone.now`, frozen in tests with `time-machine`.
 - `tests/contract/*.json` are example bodies of `pair`, `zones` and `buckets`; the edge copies them into its own
   tests (SR-68), so change them only together with the edge.

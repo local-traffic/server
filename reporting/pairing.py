@@ -5,18 +5,13 @@ from django.http import HttpRequest, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from devices.models import Device, PairAttempt, PairingCode, RevokedDeviceKey
+from devices.device_tokens import generate_device_token, hash_device_token
+from devices.models import Device, PairAttempt, PairingCode
 from devices.pairing_codes import hash_pairing_code
-from reporting.device_authentication import device_revoked, is_signature_valid
+from reporting.device_authentication import device_revoked
+from reporting.device_endpoints import MAX_JSON_BODY_BYTES, client_address, read_post_body, store_report_request
 from reporting.envelope import PairRequest, parse_json_object, validate_report_body
-from reporting.rejections import ReportRejection, bad_signature, invalid_field
-from reporting.signed_endpoints import (
-    MAX_JSON_BODY_BYTES,
-    SignedBody,
-    client_address,
-    read_post_body,
-    store_report_request,
-)
+from reporting.rejections import ReportRejection
 from reporting.utc_time import format_utc_timestamp
 
 PAIR_ATTEMPT_WINDOW = timedelta(minutes=10)
@@ -43,13 +38,6 @@ def find_usable_pairing_code(typed_code: str, now: datetime) -> PairingCode:
     return pairing_code
 
 
-def is_public_key_known(public_key: bytes) -> bool:
-    return (
-        Device.objects.filter(public_key=public_key).exists()
-        or RevokedDeviceKey.objects.filter(public_key=public_key).exists()
-    )
-
-
 def owner_display_name(owner) -> str:
     if owner.first_name and owner.last_name:
         return f"{owner.first_name} {owner.last_name[0]}."
@@ -60,47 +48,36 @@ def default_device_name(owner) -> str:
     return f"Device {owner.devices.count() + 1}"
 
 
-def replace_device_key(target_device: Device, public_key: bytes) -> Device:
+def replace_device_key(target_device: Device, token_hash: str) -> Device:
     if target_device.status == Device.Status.BLOCKED:
         raise device_revoked()
-    target_device.replace_key(public_key)
+    target_device.replace_key(token_hash)
     return target_device
 
 
-def create_owner_device(pairing_code: PairingCode, public_key: bytes) -> Device:
+def create_owner_device(pairing_code: PairingCode, token_hash: str) -> Device:
     owner = pairing_code.owner
     return Device.objects.create_paired(
-        owner=owner, name=pairing_code.device_name or default_device_name(owner), public_key=public_key
+        owner=owner, name=pairing_code.device_name or default_device_name(owner), token_hash=token_hash
     )
 
 
-def pair_device(pairing_code: PairingCode, public_key: bytes, now: datetime) -> Device:
+def pair_device(pairing_code: PairingCode, token_hash: str, now: datetime) -> Device:
     if pairing_code.target_device is not None:
-        device = replace_device_key(pairing_code.target_device, public_key)
+        device = replace_device_key(pairing_code.target_device, token_hash)
     else:
-        device = create_owner_device(pairing_code, public_key)
+        device = create_owner_device(pairing_code, token_hash)
     pairing_code.used_at = now
     pairing_code.paired_device = device
     pairing_code.save(update_fields=["used_at", "paired_device"])
     return device
 
 
-def parse_signed_pair_request(request: HttpRequest) -> tuple[PairRequest, SignedBody]:
-    body_bytes = read_post_body(request, MAX_JSON_BODY_BYTES)
-    pair_request = validate_report_body(PairRequest, parse_json_object(body_bytes))
-    signature_base64 = request.headers.get("X-Signature", "")
-    if not is_signature_valid(pair_request.public_key, body_bytes, signature_base64):
-        raise bad_signature()
-    return pair_request, SignedBody(body_bytes, signature_base64)
-
-
 @transaction.atomic
-def pair_with_code(pair_request: PairRequest, signed_body: SignedBody, now: datetime) -> Device:
+def pair_with_code(pair_request: PairRequest, body_bytes: bytes, device_token: str, now: datetime) -> Device:
     pairing_code = find_usable_pairing_code(pair_request.pairing_code, now)
-    if is_public_key_known(pair_request.public_key):
-        raise invalid_field("public_key is already used by a device")
-    device = pair_device(pairing_code, pair_request.public_key, now)
-    store_report_request(device, "pair", signed_body, now, pair_request, 200)
+    device = pair_device(pairing_code, hash_device_token(device_token), now)
+    store_report_request(device, "pair", body_bytes, now, pair_request, 200)
     return device
 
 
@@ -109,13 +86,16 @@ def receive_pair_request(request: HttpRequest) -> JsonResponse:
     now = timezone.now()
     try:
         count_pair_attempt(client_address(request), now)
-        pair_request, signed_body = parse_signed_pair_request(request)
-        device = pair_with_code(pair_request, signed_body, now)
+        body_bytes = read_post_body(request, MAX_JSON_BODY_BYTES)
+        pair_request = validate_report_body(PairRequest, parse_json_object(body_bytes))
+        device_token = generate_device_token()
+        device = pair_with_code(pair_request, body_bytes, device_token, now)
     except ReportRejection as rejection:
         return rejection.as_response()
     return JsonResponse(
         {
             "device_id": device.id,
+            "device_token": device_token,
             "device_name": device.name,
             "owner_name": owner_display_name(device.owner),
             "server_time": format_utc_timestamp(now),

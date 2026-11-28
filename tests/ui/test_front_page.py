@@ -26,9 +26,9 @@ def sign_in_providers(settings):
 
 
 @pytest.fixture
-def public_camera(client, paired_device, device_key, transactional_db):
+def public_camera(client, paired_device, device_token, transactional_db):
     return report_public_camera(
-        client, paired_device, device_key, "Kodaňská", KODANSKA, {"in": {"car": 3, "bicycle": 1}, "out": {"car": 2}}
+        client, paired_device, device_token, "Kodaňská", KODANSKA, {"in": {"car": 3, "bicycle": 1}, "out": {"car": 2}}
     )
 
 
@@ -90,7 +90,7 @@ def test_map_opens_on_the_czech_republic(website, transactional_db):
 
 
 @pytest.mark.spec("SR-84")
-def test_map_shows_one_arrow_per_public_camera(website, public_camera, device_owner, device_key):
+def test_map_shows_one_arrow_per_public_camera(website, public_camera, device_owner, device_token):
     open_front_page(website)
 
     camera_markers = website.get_by_test_id("camera-marker")

@@ -14,7 +14,3 @@ class ReportRejection(Exception):
 
 def invalid_field(message: str) -> ReportRejection:
     return ReportRejection(400, "invalid_field", message)
-
-
-def bad_signature() -> ReportRejection:
-    return ReportRejection(401, "bad_signature", "signature missing or not valid for this device")

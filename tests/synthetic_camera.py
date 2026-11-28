@@ -1,5 +1,5 @@
-"""A simulated edge camera that reports over HTTP like a real device: pairs with a code, sends its zones, then
-5-minute buckets of sinus-shaped traffic with random speeds and noise levels (RPT-BKT-10).
+"""A simulated edge camera that reports over HTTP like a real device: pairs with a code, then sends
+5-minute buckets (with the zone set inside) of sinus-shaped traffic with random speeds and noise levels (RPT-BKT-10).
 
     uv run python -m tests.synthetic_camera --server http://127.0.0.1:8000 --pairing_code K7M4-Q2XP --keep_reporting
 """
@@ -13,8 +13,8 @@ import urllib.error
 import urllib.request
 from datetime import UTC, datetime, timedelta
 
-from tests.device_signing import SimulatedDeviceKey
-from tests.report_bodies import DEFAULT_FRAME, hash_zone_set, line_zone
+from tests.device_tokens import SimulatedDeviceToken
+from tests.report_bodies import line_zone, reported_zone_set
 
 SYNTHETIC_FORMAT = "report/1.0"
 SOFTWARE = {"version": "synthetic-0.1", "commit": "synthetic"}
@@ -96,10 +96,10 @@ def synthetic_bucket(zones_hash: str, window_start: datetime, random_source: ran
 class SyntheticCamera:
     def __init__(self, server_url: str, seed: int = 7):
         self.server_url = server_url.rstrip("/")
-        self.device_key = SimulatedDeviceKey()
+        self.device_token: SimulatedDeviceToken | None = None
         self.device_id: str | None = None
         self.zones = [line_zone(ZONE_NAME, geometry=((0.15, 0.6), (0.85, 0.55)), trigger_classes=["car", "bicycle"])]
-        self.zones_hash = hash_zone_set(self.zones, DEFAULT_FRAME)
+        self.zones_active_from: datetime | None = None
         self.random_source = random.Random(seed)
 
     def post_report(self, endpoint: str, report_fields: dict) -> dict:
@@ -109,12 +109,14 @@ class SyntheticCamera:
             "software": SOFTWARE,
             "clock": {"is_ntp_synced": True},
         } | report_fields
-        body_bytes = json.dumps(report_body).encode()
-        signed_headers = {"Content-Type": "application/json", "X-Signature": self.device_key.sign_base64(body_bytes)}
-        if self.device_id:
-            signed_headers["X-Device-Id"] = self.device_id
+        request_headers = {"Content-Type": "application/json"}
+        if self.device_token:
+            request_headers |= self.device_token.authorization_headers
         report_request = urllib.request.Request(
-            f"{self.server_url}/api/report/v1/{endpoint}", data=body_bytes, headers=signed_headers, method="POST"
+            f"{self.server_url}/api/report/v1/{endpoint}",
+            data=json.dumps(report_body).encode(),
+            headers=request_headers,
+            method="POST",
         )
         try:
             with urllib.request.urlopen(report_request, timeout=30) as server_response:
@@ -123,34 +125,20 @@ class SyntheticCamera:
             raise RuntimeError(f"{endpoint}: {rejection.code} {rejection.read().decode()}") from rejection
 
     def pair(self, pairing_code: str) -> str:
-        pairing_answer = self.post_report(
-            "pair", {"pairing_code": pairing_code, "public_key": self.device_key.public_key_base64}
-        )
+        pairing_answer = self.post_report("pair", {"pairing_code": pairing_code})
+        self.device_token = SimulatedDeviceToken(pairing_answer["device_token"])
         self.device_id = pairing_answer["device_id"]
         return self.device_id
 
-    def send_zones(self, active_from: datetime) -> None:
-        self.post_report(
-            "zones",
-            {
-                "device_id": self.device_id,
-                "zone_set_hash": self.zones_hash,
-                "active_from": format_utc(active_from),
-                "frame": DEFAULT_FRAME,
-                "zones": self.zones,
-            },
-        )
-
     def send_windows(self, window_starts: list[datetime]) -> int:
+        zone_set = reported_zone_set(self.zones, format_utc(self.zones_active_from))
         accepted_buckets = 0
         for chunk_start in range(0, len(window_starts), MAX_BUCKETS_PER_REQUEST):
             buckets = [
-                synthetic_bucket(self.zones_hash, window_start, self.random_source)
+                synthetic_bucket(zone_set["zone_set_hash"], window_start, self.random_source)
                 for window_start in window_starts[chunk_start : chunk_start + MAX_BUCKETS_PER_REQUEST]
             ]
-            accepted_buckets += self.post_report("buckets", {"device_id": self.device_id, "buckets": buckets})[
-                "accepted"
-            ]
+            accepted_buckets += self.post_report("buckets", {"zone_sets": [zone_set], "buckets": buckets})["accepted"]
         return accepted_buckets
 
     def report_history(self, hours_back: float, now: datetime) -> int:
@@ -158,7 +146,7 @@ class SyntheticCamera:
         latest_window = latest_complete_window(now)
         window_count = int(timedelta(hours=hours_back) / WINDOW)
         window_starts = [latest_window - WINDOW * index for index in reversed(range(window_count))]
-        self.send_zones(window_starts[0])
+        self.zones_active_from = window_starts[0]
         return self.send_windows(window_starts)
 
     def keep_reporting(self) -> None:

@@ -10,7 +10,7 @@ from playwright.sync_api import expect
 
 from devices.models import Device
 from local_views.models import LocalView
-from tests.device_signing import SimulatedDeviceKey, post_snapshot
+from tests.device_tokens import post_snapshot
 from tests.report_bodies import line_zone, post_zone_set
 from tests.reporting.test_pairing import post_pair
 from tests.ui.conftest import sign_in_browser
@@ -181,7 +181,7 @@ def test_failed_account_deletion_keeps_the_dialog(website, signed_in_owner, pair
 
 @pytest.mark.spec("SR-80")
 def test_my_devices_lists_own_devices(website, signed_in_owner, paired_device):
-    Device.objects.create_paired(owner=User.objects.create_user(username="x"), name="Foreign", public_key=b"k" * 32)
+    Device.objects.create_paired(owner=User.objects.create_user(username="x"), name="Foreign", token_hash="k" * 64)
     open_page(website, "/me")
 
     device_rows = website.get_by_test_id("device-row")
@@ -213,7 +213,7 @@ def test_device_states(website, signed_in_owner):
         Device.objects.create(
             owner=signed_in_owner,
             name=device_name,
-            public_key=device_name.encode().ljust(32, b"-"),
+            token_hash=device_name.ljust(64, "-"),
             status=status,
             last_report_at=last_report_at,
         )
@@ -264,7 +264,7 @@ def test_device_list_reloads(website, signed_in_owner):
     website.clock.install()
     open_page(website, "/me")
     expect(website.get_by_text("No devices yet")).to_be_visible()
-    Device.objects.create_paired(owner=signed_in_owner, name="Late window", public_key=b"l" * 32)
+    Device.objects.create_paired(owner=signed_in_owner, name="Late window", token_hash="l" * 64)
 
     website.clock.run_for(31_000)
 
@@ -300,7 +300,7 @@ def test_add_device_notices_the_pairing(website, signed_in_owner, client):
     add_dialog = create_pairing_link_in_dialog(website, "Window")
 
     pairing_code = add_dialog.get_by_test_id("pairing-code").inner_text()
-    paired_device_id = post_pair(client, pairing_code, SimulatedDeviceKey()).json()["device_id"]
+    paired_device_id = post_pair(client, pairing_code).json()["device_id"]
 
     expect(add_dialog).to_contain_text("Paired as Window")
     expect(add_dialog.get_by_role("link", name="Open device")).to_have_attribute(
@@ -332,7 +332,7 @@ def test_closed_dialog_keeps_the_code_valid(website, signed_in_owner, client):
     add_dialog.get_by_role("button", name="Close").click()
 
     expect(add_dialog).to_be_hidden()
-    assert post_pair(client, pairing_code, SimulatedDeviceKey()).status_code == 200
+    assert post_pair(client, pairing_code).status_code == 200
 
 
 @pytest.mark.spec("SR-78")
@@ -347,7 +347,7 @@ def test_replace_key_creates_a_code_for_this_device(website, signed_in_owner, pa
     replace_dialog.get_by_role("button", name="Create pairing link").click()
     pairing_code = replace_dialog.get_by_test_id("pairing-code").inner_text()
 
-    assert post_pair(client, pairing_code, SimulatedDeviceKey()).json()["device_id"] == paired_device.id
+    assert post_pair(client, pairing_code).json()["device_id"] == paired_device.id
     expect(replace_dialog).to_contain_text("Paired as Kodaňská window")
 
 
@@ -403,9 +403,9 @@ def test_escape_cancels_the_rename(website, signed_in_owner, paired_device):
 
 
 @pytest.mark.spec("SR-80")
-def test_device_page_draws_zones_over_the_snapshot(website, signed_in_owner, paired_device, device_key, client):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
-    post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:30:00Z")
+def test_device_page_draws_zones_over_the_snapshot(website, signed_in_owner, paired_device, device_token, client):
+    post_zone_set(client, device_token, [line_zone("Main")], "2026-11-05T14:00:00Z")
+    post_snapshot(client, device_token, "2026-11-05T14:30:00Z")
     open_page(website, f"/me/devices/{paired_device.id}")
 
     scene_preview = website.get_by_test_id("scene-preview")
@@ -417,22 +417,22 @@ def test_device_page_draws_zones_over_the_snapshot(website, signed_in_owner, pai
 
 
 @pytest.mark.spec("SR-80")
-def test_device_page_waits_for_the_first_snapshot(website, signed_in_owner, paired_device, device_key, client):
+def test_device_page_waits_for_the_first_snapshot(website, signed_in_owner, paired_device, device_token, client):
     website.clock.install()
     open_page(website, f"/me/devices/{paired_device.id}")
     expect(website.get_by_text("Waiting for the first snapshot from the device")).to_be_visible()
     website.wait_for_load_state("networkidle")
 
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
-    post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:30:00Z")
+    post_zone_set(client, device_token, [line_zone("Main")], "2026-11-05T14:00:00Z")
+    post_snapshot(client, device_token, "2026-11-05T14:30:00Z")
     website.clock.run_for(11_000)
 
     expect(website.get_by_test_id("scene-preview").get_by_test_id("zone-line")).to_have_count(1)
 
 
 @pytest.mark.spec("SR-80")
-def test_device_page_lists_counting_points(website, signed_in_owner, paired_device, device_key, client):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
+def test_device_page_lists_counting_points(website, signed_in_owner, paired_device, device_token, client):
+    post_zone_set(client, device_token, [line_zone("Main")], "2026-11-05T14:00:00Z")
     open_page(website, f"/me/devices/{paired_device.id}")
 
     counting_point_rows = website.get_by_test_id("counting-point-row")
@@ -478,7 +478,7 @@ def test_device_deletion_needs_the_device_name(website, signed_in_owner, paired_
 @pytest.mark.spec("SR-80")
 def test_foreign_device_page_says_not_found(website, signed_in_owner):
     foreign_device = Device.objects.create_paired(
-        owner=User.objects.create_user(username="x"), name="Foreign", public_key=b"k" * 32
+        owner=User.objects.create_user(username="x"), name="Foreign", token_hash="k" * 64
     )
     open_page(website, f"/me/devices/{foreign_device.id}")
 
@@ -486,9 +486,9 @@ def test_foreign_device_page_says_not_found(website, signed_in_owner):
     expect(website.get_by_role("link", name="My devices").last).to_have_attribute("href", "/me")
 
 
-def report_renamed_zone(client, device, device_key) -> None:
-    post_zone_set(client, device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
-    post_zone_set(client, device, device_key, [line_zone("Main street")], "2026-11-05T15:00:00Z")
+def report_renamed_zone(client, device, device_token) -> None:
+    post_zone_set(client, device_token, [line_zone("Main")], "2026-11-05T14:00:00Z")
+    post_zone_set(client, device_token, [line_zone("Main street")], "2026-11-05T15:00:00Z")
 
 
 def counting_point_row(website, point_name: str):
@@ -498,9 +498,9 @@ def counting_point_row(website, point_name: str):
 
 
 @pytest.mark.spec("SR-88")
-def test_only_running_counting_points_can_be_placed(website, signed_in_owner, paired_device, device_key, client):
-    report_renamed_zone(client, paired_device, device_key)
-    post_snapshot(client, paired_device.id, device_key, "2026-11-05T15:30:00Z")
+def test_only_running_counting_points_can_be_placed(website, signed_in_owner, paired_device, device_token, client):
+    report_renamed_zone(client, paired_device, device_token)
+    post_snapshot(client, device_token, "2026-11-05T15:30:00Z")
     open_page(website, f"/me/devices/{paired_device.id}")
 
     expect(counting_point_row(website, "Main").get_by_role("button", name="Place")).to_have_count(0)
@@ -514,8 +514,8 @@ def test_only_running_counting_points_can_be_placed(website, signed_in_owner, pa
 
 
 @pytest.mark.spec("SR-88")
-def test_placing_a_counting_point(website, signed_in_owner, paired_device, device_key, client):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
+def test_placing_a_counting_point(website, signed_in_owner, paired_device, device_token, client):
+    post_zone_set(client, device_token, [line_zone("Main")], "2026-11-05T14:00:00Z")
     open_page(website, f"/me/devices/{paired_device.id}")
     counting_point_row(website, "Main").get_by_role("button", name="Place").click()
     placement_editor = website.get_by_test_id("placement-editor")
@@ -538,8 +538,8 @@ def test_placing_a_counting_point(website, signed_in_owner, paired_device, devic
 
 
 @pytest.mark.spec("SR-88")
-def test_edit_placement_starts_at_the_placement(website, signed_in_owner, paired_device, device_key, client):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
+def test_edit_placement_starts_at_the_placement(website, signed_in_owner, paired_device, device_token, client):
+    post_zone_set(client, device_token, [line_zone("Main")], "2026-11-05T14:00:00Z")
     paired_device.counting_points.update(lat=50.0697, lon=14.4589, in_bearing_deg=90)
     open_page(website, f"/me/devices/{paired_device.id}")
 
@@ -556,8 +556,8 @@ def test_edit_placement_starts_at_the_placement(website, signed_in_owner, paired
 
 
 @pytest.mark.spec("SR-88")
-def test_point_to_check_explains_and_swaps(website, signed_in_owner, paired_device, device_key, client):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
+def test_point_to_check_explains_and_swaps(website, signed_in_owner, paired_device, device_token, client):
+    post_zone_set(client, device_token, [line_zone("Main")], "2026-11-05T14:00:00Z")
     paired_device.counting_points.update(
         lat=50.0697, lon=14.4589, in_bearing_deg=90, in_label="centre", out_label="out", needs_check=True
     )
@@ -577,8 +577,8 @@ def test_point_to_check_explains_and_swaps(website, signed_in_owner, paired_devi
 
 
 @pytest.mark.spec("SR-89")
-def test_merging_a_renamed_zone_back(website, signed_in_owner, paired_device, device_key, client):
-    report_renamed_zone(client, paired_device, device_key)
+def test_merging_a_renamed_zone_back(website, signed_in_owner, paired_device, device_token, client):
+    report_renamed_zone(client, paired_device, device_token)
     open_page(website, f"/me/devices/{paired_device.id}")
 
     counting_point_row(website, "Main").get_by_role("button", name="Merge into…").click()
@@ -592,8 +592,8 @@ def test_merging_a_renamed_zone_back(website, signed_in_owner, paired_device, de
 
 
 @pytest.mark.spec("SR-89")
-def test_refused_merge_shows_the_reason(website, signed_in_owner, paired_device, device_key, client):
-    report_renamed_zone(client, paired_device, device_key)
+def test_refused_merge_shows_the_reason(website, signed_in_owner, paired_device, device_token, client):
+    report_renamed_zone(client, paired_device, device_token)
     open_page(website, f"/me/devices/{paired_device.id}")
     website.route(
         "**/merge",
@@ -613,8 +613,8 @@ def test_refused_merge_shows_the_reason(website, signed_in_owner, paired_device,
 
 
 @pytest.mark.spec("SR-89")
-def test_split_undoes_a_merge(website, signed_in_owner, paired_device, device_key, client):
-    report_renamed_zone(client, paired_device, device_key)
+def test_split_undoes_a_merge(website, signed_in_owner, paired_device, device_token, client):
+    report_renamed_zone(client, paired_device, device_token)
     old_point, new_point = paired_device.counting_points.order_by("id")
     client.post(
         f"/api/v1/me/counting_points/{old_point.id}/merge", data={"into": new_point.id}, content_type="application/json"

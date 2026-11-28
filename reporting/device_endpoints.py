@@ -1,8 +1,8 @@
 import logging
 from collections.abc import Callable
 from datetime import datetime
-from functools import wraps
-from typing import NamedTuple, Protocol
+from functools import partial, wraps
+from typing import Protocol
 
 from django.conf import settings
 from django.db import transaction
@@ -12,20 +12,14 @@ from django.views.decorators.csrf import csrf_exempt
 
 from devices.models import Device
 from reporting.device_authentication import authenticate_device
-from reporting.envelope import (
-    ClockStatus,
-    DeviceReportEnvelope,
-    SoftwareVersion,
-    parse_json_object,
-    validate_report_body,
-)
+from reporting.envelope import ClockStatus, ReportEnvelope, SoftwareVersion, parse_json_object, validate_report_body
 from reporting.models import ReportRequest
-from reporting.rejections import ReportRejection, invalid_field
+from reporting.rejections import ReportRejection
 from reporting.utc_time import format_utc_timestamp
 
 MAX_JSON_BODY_BYTES = 1024 * 1024
 
-rejected_signature_log = logging.getLogger("reporting.rejected_signatures")
+rejected_token_log = logging.getLogger("reporting.rejected_tokens")
 
 
 class LoggedReportFields(Protocol):
@@ -38,12 +32,7 @@ class LoggedReportFields(Protocol):
 
 
 ReportProcessor = Callable[[Device, object, ReportRequest], dict]
-ReportParser = Callable[[Device], tuple[object, LoggedReportFields]]
-
-
-class SignedBody(NamedTuple):
-    body_bytes: bytes
-    signature_base64: str
+ReportParser = Callable[[], tuple[object, LoggedReportFields]]
 
 
 def read_post_body(request: HttpRequest, max_body_bytes: int) -> bytes:
@@ -58,14 +47,10 @@ def client_address(request: HttpRequest) -> str:
     return request.META.get("REMOTE_ADDR", "")
 
 
-def log_rejected_signature(request: HttpRequest, rejection: ReportRejection) -> None:
+def log_rejected_token(request: HttpRequest, rejection: ReportRejection) -> None:
     if rejection.http_status == 401:
-        rejected_signature_log.warning(
-            "rejected report: %s device=%r address=%s path=%s",
-            rejection.error_code,
-            request.headers.get("X-Device-Id", ""),
-            client_address(request),
-            request.path,
+        rejected_token_log.warning(
+            "rejected report: %s address=%s path=%s", rejection.error_code, client_address(request), request.path
         )
 
 
@@ -78,7 +63,7 @@ def clock_offset_ms(received_at: datetime, envelope: LoggedReportFields | None) 
 def store_report_request(
     device: Device,
     endpoint_name: str,
-    signed_body: SignedBody,
+    logged_body: bytes,
     received_at: datetime,
     envelope: LoggedReportFields | None,
     response_status: int,
@@ -87,8 +72,7 @@ def store_report_request(
         device=device,
         endpoint=endpoint_name,
         received_at=received_at,
-        raw_body=signed_body.body_bytes,
-        signature=signed_body.signature_base64,
+        raw_body=logged_body,
         clock_offset_ms=clock_offset_ms(received_at, envelope),
         is_ntp_synced=envelope.clock.is_ntp_synced if envelope and envelope.clock else None,
         report_format=envelope.format if envelope else "",
@@ -127,54 +111,48 @@ def lock_device_reports(device: Device) -> None:
     Device.objects.select_for_update().get(pk=device.pk)
 
 
-def parse_device_envelope(device: Device, body_bytes: bytes) -> tuple[dict, DeviceReportEnvelope]:
+def parse_report_envelope(body_bytes: bytes) -> tuple[dict, ReportEnvelope]:
     report_body = parse_json_object(body_bytes)
-    envelope = validate_report_body(DeviceReportEnvelope, report_body)
-    if envelope.device_id != device.id:
-        raise invalid_field("device_id does not match X-Device-Id")
-    return report_body, envelope
+    return report_body, validate_report_body(ReportEnvelope, report_body)
 
 
-def process_signed_report(
+def process_device_report(
     device: Device,
     endpoint_name: str,
-    signed_body: SignedBody,
+    logged_body: bytes,
     parse_report: ReportParser,
     process_report: ReportProcessor,
 ) -> JsonResponse:
     received_at = timezone.now()
     envelope = None
     try:
-        report_body, envelope = parse_report(device)
+        report_body, envelope = parse_report()
         with transaction.atomic():
             lock_device_reports(device)
-            report_request = store_report_request(device, endpoint_name, signed_body, received_at, envelope, 200)
+            report_request = store_report_request(device, endpoint_name, logged_body, received_at, envelope, 200)
             endpoint_answer = process_report(device, report_body, report_request)
             record_accepted_report(device, envelope, received_at)
     except ReportRejection as rejection:
-        store_report_request(device, endpoint_name, signed_body, received_at, envelope, rejection.http_status)
+        store_report_request(device, endpoint_name, logged_body, received_at, envelope, rejection.http_status)
         return rejection.as_response()
     return answer_accepted_report(build_report_answer(device, received_at, envelope.format, endpoint_answer))
 
 
-def signed_json_endpoint(endpoint_name: str):
+def device_json_endpoint(endpoint_name: str):
     def wrap_report_processor(process_report: ReportProcessor):
         @csrf_exempt
         @wraps(process_report)
-        def signed_report_view(request: HttpRequest) -> JsonResponse:
+        def device_report_view(request: HttpRequest) -> JsonResponse:
             try:
                 body_bytes = read_post_body(request, MAX_JSON_BODY_BYTES)
-                device = authenticate_device(request.headers, body_bytes)
+                device = authenticate_device(request.headers)
             except ReportRejection as rejection:
-                log_rejected_signature(request, rejection)
+                log_rejected_token(request, rejection)
                 return rejection.as_response()
-            signed_body = SignedBody(body_bytes, request.headers["X-Signature"])
+            return process_device_report(
+                device, endpoint_name, body_bytes, partial(parse_report_envelope, body_bytes), process_report
+            )
 
-            def parse_json_report(reporting_device: Device) -> tuple[dict, DeviceReportEnvelope]:
-                return parse_device_envelope(reporting_device, body_bytes)
-
-            return process_signed_report(device, endpoint_name, signed_body, parse_json_report, process_report)
-
-        return signed_report_view
+        return device_report_view
 
     return wrap_report_processor

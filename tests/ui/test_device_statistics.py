@@ -14,23 +14,21 @@ CAMERA_COUNTS = {"in": {"car": 3, "bicycle": 1}, "out": {"car": 2}}
 
 
 @pytest.fixture
-def public_camera(client, paired_device, device_key, transactional_db):
-    return report_public_camera(client, paired_device, device_key, "Kodaňská", KODANSKA, CAMERA_COUNTS)
+def public_camera(client, paired_device, device_token, transactional_db):
+    return report_public_camera(client, paired_device, device_token, "Kodaňská", KODANSKA, CAMERA_COUNTS)
 
 
 @pytest.fixture
-def private_unplaced_point(client, paired_device, device_key, transactional_db):
+def private_unplaced_point(client, paired_device, device_token, transactional_db):
     zones = [line_zone("Back yard")]
     assert (
-        post_zone_set(
-            client, paired_device, device_key, zones, format_utc(datetime.now(UTC) - timedelta(hours=2))
-        ).status_code
+        post_zone_set(client, device_token, zones, format_utc(datetime.now(UTC) - timedelta(hours=2))).status_code
         == 200
     )
     latest_start = datetime.now(UTC).replace(second=0, microsecond=0) - timedelta(minutes=10)
     latest_start -= timedelta(minutes=latest_start.minute % 5)
     bucket = count_bucket("Back yard", hash_zone_set(zones, FRAME), format_utc(latest_start), {"in": {"car": 7}})
-    assert post_buckets(client, paired_device, device_key, [bucket]).status_code == 200
+    assert post_buckets(client, device_token, [bucket]).status_code == 200
     return paired_device
 
 
@@ -90,10 +88,10 @@ def test_six_hours_asks_for_five_minute_steps(website, public_camera, paired_dev
 
 
 @pytest.mark.spec("SR-85")
-def test_zone_change_is_listed_under_the_chart(website, client, paired_device, device_key, public_camera):
+def test_zone_change_is_listed_under_the_chart(website, client, paired_device, device_token, public_camera):
     moved_zones = [line_zone("Kodaňská", geometry=((0.22, 0.52), (0.82, 0.52)))]
     moved_at = format_utc(datetime.now(UTC) - timedelta(minutes=30))
-    assert post_zone_set(client, paired_device, device_key, moved_zones, moved_at).status_code == 200
+    assert post_zone_set(client, device_token, moved_zones, moved_at).status_code == 200
 
     open_statistics(website, paired_device.id)
 

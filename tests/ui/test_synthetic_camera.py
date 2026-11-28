@@ -46,8 +46,10 @@ def test_synthetic_camera_shows_speed_and_noise_histograms(website, client, devi
 
 
 @pytest.mark.spec("SR-134")
-def test_camera_without_measurements_shows_no_histograms(website, client, paired_device, device_key, transactional_db):
-    report_public_camera(client, paired_device, device_key, "Kodaňská", KODANSKA, CAMERA_COUNTS)
+def test_camera_without_measurements_shows_no_histograms(
+    website, client, paired_device, device_token, transactional_db
+):
+    report_public_camera(client, paired_device, device_token, "Kodaňská", KODANSKA, CAMERA_COUNTS)
     open_statistics(website, paired_device.id)
 
     card = counting_point_card(website, "Kodaňská")

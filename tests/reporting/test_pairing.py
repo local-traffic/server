@@ -1,23 +1,19 @@
-import base64
 import re
 
 import pytest
 import time_machine
 from django.contrib.auth.models import User
 
+from devices.device_tokens import hash_device_token
 from devices.models import Device, PairingCode
 from devices.pairing_codes import PAIRING_CODE_ALPHABET, create_pairing_code, normalize_pairing_code
-from tests.device_signing import SimulatedDeviceKey, build_envelope, post_signed_json
+from tests.device_tokens import build_envelope, post_device_json
 
 PAIRING_TIME = "2026-11-05T14:30:00Z"
 
 
-def build_pair_request(pairing_code: str, device_key: SimulatedDeviceKey) -> dict:
-    return build_envelope(None, pairing_code=pairing_code, public_key=device_key.public_key_base64)
-
-
-def post_pair(client, pairing_code: str, device_key: SimulatedDeviceKey):
-    return post_signed_json(client, "pair", build_pair_request(pairing_code, device_key), device_key, None)
+def post_pair(client, pairing_code: str):
+    return post_device_json(client, "pair", build_envelope(pairing_code=pairing_code), None)
 
 
 @pytest.mark.spec("SR-60")
@@ -46,16 +42,16 @@ def test_only_a_hash_of_the_code_is_stored(device_owner):
 
 
 @pytest.mark.spec("SR-60")
-def test_pairing_creates_a_private_active_device_for_the_code_owner(client, device_owner, device_key):
+def test_pairing_creates_a_private_active_device_for_the_code_owner(client, device_owner):
     pairing_code = create_pairing_code(device_owner, device_name="Kodaňská window")
 
-    pair_response = post_pair(client, pairing_code, device_key)
+    pair_response = post_pair(client, pairing_code)
 
     assert pair_response.status_code == 200
     device = Device.objects.get()
     assert device.owner == device_owner
     assert device.name == "Kodaňská window"
-    assert bytes(device.public_key) == device_key.public_key_bytes
+    assert device.token_hash == hash_device_token(pair_response.json()["device_token"])
     assert device.status == Device.Status.ACTIVE
     assert device.badge == Device.Badge.NEW
     assert not device.is_public
@@ -64,88 +60,67 @@ def test_pairing_creates_a_private_active_device_for_the_code_owner(client, devi
 
 
 @pytest.mark.spec("SR-60")
-def test_device_without_a_name_gets_a_numbered_default_name(client, device_owner, device_key):
-    post_pair(client, create_pairing_code(device_owner), device_key)
+def test_device_without_a_name_gets_a_numbered_default_name(client, device_owner):
+    post_pair(client, create_pairing_code(device_owner))
 
     assert Device.objects.get().name == "Device 1"
 
 
 @pytest.mark.spec("SR-60")
-def test_pairing_answers_device_id_device_name_and_owner_name(client, device_owner, device_key):
-    pair_response = post_pair(client, create_pairing_code(device_owner, device_name="Window"), device_key)
+def test_pairing_answers_device_id_token_device_name_and_owner_name(client, device_owner):
+    pair_response = post_pair(client, create_pairing_code(device_owner, device_name="Window"))
 
     pair_answer = pair_response.json()
     assert pair_answer["device_id"] == Device.objects.get().id
+    assert len(pair_answer["device_token"]) >= 43
     assert pair_answer["device_name"] == "Window"
     assert pair_answer["owner_name"] == "Jana N."
     assert pair_answer["server_time"].endswith("Z")
 
 
 @pytest.mark.spec("SR-60")
-def test_owner_name_falls_back_to_the_username(client, db, device_key):
+def test_owner_name_falls_back_to_the_username(client, db):
     owner_without_names = User.objects.create_user(username="kodanska")
 
-    pair_response = post_pair(client, create_pairing_code(owner_without_names), device_key)
+    pair_response = post_pair(client, create_pairing_code(owner_without_names))
 
     assert pair_response.json()["owner_name"] == "kodanska"
 
 
 @pytest.mark.spec("SR-60")
-def test_pairing_accepts_the_code_as_typed(client, device_owner, device_key):
+def test_pairing_accepts_the_code_as_typed(client, device_owner):
     pairing_code = create_pairing_code(device_owner)
     typed_code = f"{pairing_code[:4].lower()}-{pairing_code[4:].lower()}"
 
-    assert post_pair(client, typed_code, device_key).status_code == 200
+    assert post_pair(client, typed_code).status_code == 200
 
 
 @pytest.mark.spec("SR-60")
-def test_pairing_signed_with_another_key_is_rejected(client, device_owner, device_key):
-    pair_request = build_pair_request(create_pairing_code(device_owner), device_key)
-
-    pair_response = post_signed_json(client, "pair", pair_request, SimulatedDeviceKey(), None)
-
-    assert pair_response.status_code == 401
-    assert pair_response.json()["error"] == "bad_signature"
-    assert not Device.objects.exists()
-
-
-@pytest.mark.spec("SR-60")
-def test_public_key_of_wrong_length_is_rejected(client, device_owner, device_key):
-    pair_request = build_pair_request(create_pairing_code(device_owner), device_key)
-    pair_request["public_key"] = base64.b64encode(b"short").decode()
-
-    pair_response = post_signed_json(client, "pair", pair_request, device_key, None)
-
-    assert pair_response.status_code == 400
-    assert pair_response.json()["error"] == "invalid_field"
-
-
-@pytest.mark.spec("SR-60")
-def test_unknown_code_is_rejected(client, db, device_key):
-    pair_response = post_pair(client, "ABCDEFGH", device_key)
+def test_unknown_code_is_rejected(client, db):
+    pair_response = post_pair(client, "ABCDEFGH")
 
     assert pair_response.status_code == 404
     assert pair_response.json()["error"] == "unknown_code"
 
 
 @pytest.mark.spec("SR-60")
-def test_code_expires_after_fifteen_minutes(client, device_owner, device_key):
+def test_code_expires_after_fifteen_minutes(client, device_owner):
     with time_machine.travel(PAIRING_TIME, tick=False) as traveller:
         pairing_code = create_pairing_code(device_owner)
         traveller.shift(15 * 60 + 1)
 
-        pair_response = post_pair(client, pairing_code, device_key)
+        pair_response = post_pair(client, pairing_code)
 
     assert pair_response.status_code == 410
     assert pair_response.json()["error"] == "code_expired"
 
 
 @pytest.mark.spec("SR-60")
-def test_code_can_be_used_once(client, device_owner, device_key):
+def test_code_can_be_used_once(client, device_owner):
     pairing_code = create_pairing_code(device_owner)
-    post_pair(client, pairing_code, device_key)
+    post_pair(client, pairing_code)
 
-    second_pair_response = post_pair(client, pairing_code, SimulatedDeviceKey())
+    second_pair_response = post_pair(client, pairing_code)
 
     assert second_pair_response.status_code == 410
     assert second_pair_response.json()["error"] == "code_used"
@@ -153,26 +128,26 @@ def test_code_can_be_used_once(client, device_owner, device_key):
 
 
 @pytest.mark.spec("SR-60")
-def test_public_key_of_another_device_is_rejected(client, device_owner, paired_device, device_key):
-    pair_response = post_pair(client, create_pairing_code(device_owner), device_key)
+def test_every_pairing_gets_its_own_token(client, device_owner):
+    first_answer = post_pair(client, create_pairing_code(device_owner)).json()
+    second_answer = post_pair(client, create_pairing_code(device_owner)).json()
 
-    assert pair_response.status_code == 400
-    assert pair_response.json()["error"] == "invalid_field"
+    assert first_answer["device_token"] != second_answer["device_token"]
 
 
 @pytest.mark.spec("SR-60")
-def test_eleventh_pair_attempt_from_one_address_within_ten_minutes_is_refused(client, db, device_key):
+def test_eleventh_pair_attempt_from_one_address_within_ten_minutes_is_refused(client, db):
     with time_machine.travel(PAIRING_TIME, tick=False):
-        attempt_statuses = [post_pair(client, "ABCDEFGH", device_key).status_code for _ in range(11)]
+        attempt_statuses = [post_pair(client, "ABCDEFGH").status_code for _ in range(11)]
 
     assert attempt_statuses == [404] * 10 + [429]
 
 
 @pytest.mark.spec("SR-60")
-def test_pair_attempts_are_allowed_again_after_ten_minutes(client, db, device_key):
+def test_pair_attempts_are_allowed_again_after_ten_minutes(client, db):
     with time_machine.travel(PAIRING_TIME, tick=False) as traveller:
         for _ in range(10):
-            post_pair(client, "ABCDEFGH", device_key)
+            post_pair(client, "ABCDEFGH")
         traveller.shift(10 * 60 + 1)
 
-        assert post_pair(client, "ABCDEFGH", device_key).status_code == 404
+        assert post_pair(client, "ABCDEFGH").status_code == 404

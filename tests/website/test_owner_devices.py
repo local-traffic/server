@@ -9,7 +9,7 @@ from devices.models import Device, PairingCode
 from devices.pairing_codes import PAIRING_CODE_LIFETIME, hash_pairing_code
 from local_views.models import LocalView
 from reporting.utc_time import format_utc_timestamp
-from tests.device_signing import SimulatedDeviceKey, post_snapshot
+from tests.device_tokens import post_snapshot
 from tests.report_bodies import line_zone, post_zone_set
 from tests.reporting.test_pairing import post_pair
 
@@ -38,7 +38,7 @@ def test_me_shows_the_display_name(owner_client):
 
 @pytest.mark.spec("SR-80")
 def test_owner_lists_own_devices_only(owner_client, paired_device, device_owner):
-    Device.objects.create_paired(owner=User.objects.create_user(username="x"), name="Foreign", public_key=b"k" * 32)
+    Device.objects.create_paired(owner=User.objects.create_user(username="x"), name="Foreign", token_hash="k" * 64)
 
     device_list = owner_client.get("/api/v1/me/devices").json()["devices"]
 
@@ -131,8 +131,8 @@ def test_pairing_code_for_replacing_the_key_of_a_foreign_device_is_refused(stran
 
 
 @pytest.mark.spec("SR-64")
-def test_owner_sees_the_latest_snapshot(owner_client, client, paired_device, device_key):
-    post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:30:00Z")
+def test_owner_sees_the_latest_snapshot(owner_client, client, paired_device, device_token):
+    post_snapshot(client, device_token, "2026-11-05T14:30:00Z")
 
     snapshot_response = owner_client.get(f"/api/v1/me/devices/{paired_device.id}/snapshot")
 
@@ -142,8 +142,8 @@ def test_owner_sees_the_latest_snapshot(owner_client, client, paired_device, dev
 
 
 @pytest.mark.spec("SR-64")
-def test_snapshot_is_hidden_from_other_users_and_visitors(stranger_client, client, paired_device, device_key):
-    post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:30:00Z")
+def test_snapshot_is_hidden_from_other_users_and_visitors(stranger_client, client, paired_device, device_token):
+    post_snapshot(client, device_token, "2026-11-05T14:30:00Z")
     paired_device.is_public = True
     paired_device.save()
 
@@ -152,15 +152,15 @@ def test_snapshot_is_hidden_from_other_users_and_visitors(stranger_client, clien
 
 
 @pytest.mark.spec("SR-64")
-def test_staff_sees_any_snapshot(staff_client, client, paired_device, device_key):
-    post_snapshot(client, paired_device.id, device_key, "2026-11-05T14:30:00Z")
+def test_staff_sees_any_snapshot(staff_client, client, paired_device, device_token):
+    post_snapshot(client, device_token, "2026-11-05T14:30:00Z")
 
     assert staff_client.get(f"/api/v1/me/devices/{paired_device.id}/snapshot").status_code == 200
 
 
 @pytest.mark.spec("SR-80")
-def test_owner_sees_the_current_zone_set(owner_client, client, paired_device, device_key):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T14:00:00Z")
+def test_owner_sees_the_current_zone_set(owner_client, client, paired_device, device_token):
+    post_zone_set(client, device_token, [line_zone("Main")], "2026-11-05T14:00:00Z")
 
     zone_set_answer = owner_client.get(f"/api/v1/me/devices/{paired_device.id}/zones").json()
 
@@ -243,7 +243,7 @@ def test_new_pairing_code_is_waiting(owner_client):
 @pytest.mark.spec("SR-78")
 def test_used_pairing_code_names_the_new_device(owner_client, client):
     pairing_code = create_pairing_link(owner_client)
-    paired_device_id = post_pair(client, pairing_code, SimulatedDeviceKey()).json()["device_id"]
+    paired_device_id = post_pair(client, pairing_code).json()["device_id"]
 
     code_status = owner_client.get(f"/api/v1/me/pairing_codes/{pairing_code}").json()
 
@@ -253,7 +253,7 @@ def test_used_pairing_code_names_the_new_device(owner_client, client):
 @pytest.mark.spec("SR-78")
 def test_used_replace_key_code_names_the_rekeyed_device(owner_client, client, paired_device):
     pairing_code = create_pairing_link(owner_client, target_device=paired_device.id)
-    post_pair(client, pairing_code, SimulatedDeviceKey())
+    post_pair(client, pairing_code)
 
     code_status = owner_client.get(f"/api/v1/me/pairing_codes/{pairing_code}").json()
 

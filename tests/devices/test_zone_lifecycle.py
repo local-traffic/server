@@ -7,10 +7,10 @@ FIRST_ACTIVATION = "2026-11-05T14:00:00Z"
 SECOND_ACTIVATION = "2026-11-05T15:00:00Z"
 
 
-def activate_zone_sets(client, device, device_key, *zone_sets: list[dict]) -> None:
+def activate_zone_sets(client, device, device_token, *zone_sets: list[dict]) -> None:
     activation_times = [FIRST_ACTIVATION, SECOND_ACTIVATION, "2026-11-05T16:00:00Z"]
     for zones, active_from in zip(zone_sets, activation_times, strict=False):
-        assert post_zone_set(client, device, device_key, zones, active_from).status_code == 200
+        assert post_zone_set(client, device_token, zones, active_from).status_code == 200
 
 
 def change_kinds_of(zone_name: str) -> list[str]:
@@ -19,8 +19,8 @@ def change_kinds_of(zone_name: str) -> list[str]:
 
 @pytest.mark.spec("SR-89")
 @pytest.mark.spec("SR-62")
-def test_first_zone_set_creates_a_zone_and_an_unplaced_counting_point_per_name(client, paired_device, device_key):
-    activate_zone_sets(client, paired_device, device_key, [line_zone("Main"), polygon_zone("Area")])
+def test_first_zone_set_creates_a_zone_and_an_unplaced_counting_point_per_name(client, paired_device, device_token):
+    activate_zone_sets(client, paired_device, device_token, [line_zone("Main"), polygon_zone("Area")])
 
     main_zone = Zone.objects.get(name="Main")
     assert main_zone.type == "line"
@@ -32,8 +32,8 @@ def test_first_zone_set_creates_a_zone_and_an_unplaced_counting_point_per_name(c
 
 
 @pytest.mark.spec("SR-89")
-def test_rename_ends_the_old_zone_and_starts_a_new_one(client, paired_device, device_key):
-    activate_zone_sets(client, paired_device, device_key, [line_zone("Main")], [line_zone("Main Crossing")])
+def test_rename_ends_the_old_zone_and_starts_a_new_one(client, paired_device, device_token):
+    activate_zone_sets(client, paired_device, device_token, [line_zone("Main")], [line_zone("Main Crossing")])
 
     old_zone = Zone.objects.get(name="Main")
     assert old_zone.ended_at.isoformat() == "2026-11-05T15:00:00+00:00"
@@ -43,8 +43,8 @@ def test_rename_ends_the_old_zone_and_starts_a_new_one(client, paired_device, de
 
 
 @pytest.mark.spec("SR-89")
-def test_type_change_ends_the_zone_and_starts_a_new_one(client, paired_device, device_key):
-    activate_zone_sets(client, paired_device, device_key, [line_zone("Main")], [polygon_zone("Main")])
+def test_type_change_ends_the_zone_and_starts_a_new_one(client, paired_device, device_token):
+    activate_zone_sets(client, paired_device, device_token, [line_zone("Main")], [polygon_zone("Main")])
 
     assert Zone.objects.filter(name="Main").count() == 2
     assert Zone.objects.get(name="Main", type="line").ended_at is not None
@@ -52,20 +52,20 @@ def test_type_change_ends_the_zone_and_starts_a_new_one(client, paired_device, d
 
 
 @pytest.mark.spec("SR-89")
-def test_unchanged_zone_continues_without_change_records(client, paired_device, device_key):
-    activate_zone_sets(client, paired_device, device_key, [line_zone("Main")], [line_zone("Main"), line_zone("B")])
+def test_unchanged_zone_continues_without_change_records(client, paired_device, device_token):
+    activate_zone_sets(client, paired_device, device_token, [line_zone("Main")], [line_zone("Main"), line_zone("B")])
 
     assert Zone.objects.filter(name="Main").count() == 1
     assert not ZoneChange.objects.exists()
 
 
 @pytest.mark.spec("SR-89")
-def test_small_move_records_a_change_marker_only(client, paired_device, device_key):
+def test_small_move_records_a_change_marker_only(client, paired_device, device_token):
     paired_device.badge = Device.Badge.VERIFIED
     paired_device.save()
     nudged_line = line_zone("Main", geometry=((0.21, 0.5), (0.81, 0.5)))
 
-    activate_zone_sets(client, paired_device, device_key, [line_zone("Main")], [nudged_line])
+    activate_zone_sets(client, paired_device, device_token, [line_zone("Main")], [nudged_line])
 
     assert change_kinds_of("Main") == ["moved"]
     assert not Zone.objects.get(name="Main").counting_point.needs_check
@@ -75,12 +75,12 @@ def test_small_move_records_a_change_marker_only(client, paired_device, device_k
 
 @pytest.mark.spec("SR-89")
 @pytest.mark.spec("SR-111")
-def test_large_move_needs_a_check_and_drops_verified(client, paired_device, device_key):
+def test_large_move_needs_a_check_and_drops_verified(client, paired_device, device_token):
     paired_device.badge = Device.Badge.VERIFIED
     paired_device.save()
     moved_line = line_zone("Main", geometry=((0.2, 0.7), (0.8, 0.7)))
 
-    activate_zone_sets(client, paired_device, device_key, [line_zone("Main")], [moved_line])
+    activate_zone_sets(client, paired_device, device_token, [line_zone("Main")], [moved_line])
 
     assert change_kinds_of("Main") == ["moved_a_lot"]
     assert Zone.objects.get(name="Main").counting_point.needs_check
@@ -90,10 +90,10 @@ def test_large_move_needs_a_check_and_drops_verified(client, paired_device, devi
 
 @pytest.mark.spec("SR-89")
 @pytest.mark.spec("SR-111")
-def test_flipped_line_needs_a_check(client, paired_device, device_key):
+def test_flipped_line_needs_a_check(client, paired_device, device_token):
     flipped_line = line_zone("Main", geometry=((0.8, 0.5), (0.2, 0.5)))
 
-    activate_zone_sets(client, paired_device, device_key, [line_zone("Main")], [flipped_line])
+    activate_zone_sets(client, paired_device, device_token, [line_zone("Main")], [flipped_line])
 
     assert change_kinds_of("Main") == ["flipped"]
     assert Zone.objects.get(name="Main").counting_point.needs_check
@@ -101,33 +101,33 @@ def test_flipped_line_needs_a_check(client, paired_device, device_key):
 
 @pytest.mark.spec("SR-89")
 @pytest.mark.spec("SR-111")
-def test_flagged_device_stays_flagged_after_a_large_move(client, paired_device, device_key):
+def test_flagged_device_stays_flagged_after_a_large_move(client, paired_device, device_token):
     paired_device.badge = Device.Badge.FLAGGED
     paired_device.save()
     moved_line = line_zone("Main", geometry=((0.2, 0.7), (0.8, 0.7)))
 
-    activate_zone_sets(client, paired_device, device_key, [line_zone("Main")], [moved_line])
+    activate_zone_sets(client, paired_device, device_token, [line_zone("Main")], [moved_line])
 
     paired_device.refresh_from_db()
     assert paired_device.badge == Device.Badge.FLAGGED
 
 
 @pytest.mark.spec("SR-89")
-def test_changed_classes_are_recorded(client, paired_device, device_key):
+def test_changed_classes_are_recorded(client, paired_device, device_token):
     cars_only = line_zone("Main", trigger_classes=["car"])
 
-    activate_zone_sets(client, paired_device, device_key, [line_zone("Main")], [cars_only])
+    activate_zone_sets(client, paired_device, device_token, [line_zone("Main")], [cars_only])
 
     assert change_kinds_of("Main") == ["classes"]
     assert ZoneChange.objects.get().detail == {"old": None, "new": ["car"]}
 
 
 @pytest.mark.spec("SR-89")
-def test_same_classes_in_another_order_are_no_change(client, paired_device, device_key):
+def test_same_classes_in_another_order_are_no_change(client, paired_device, device_token):
     activate_zone_sets(
         client,
         paired_device,
-        device_key,
+        device_token,
         [line_zone("Main", trigger_classes=["car", "bus"])],
         [line_zone("Main", trigger_classes=["bus", "car"])],
     )
@@ -136,19 +136,19 @@ def test_same_classes_in_another_order_are_no_change(client, paired_device, devi
 
 
 @pytest.mark.spec("SR-89")
-def test_frame_size_change_is_recorded_on_every_continuing_zone(client, paired_device, device_key):
+def test_frame_size_change_is_recorded_on_every_continuing_zone(client, paired_device, device_token):
     zones = [line_zone("Main"), polygon_zone("Area")]
-    post_zone_set(client, paired_device, device_key, zones, FIRST_ACTIVATION)
+    post_zone_set(client, device_token, zones, FIRST_ACTIVATION)
 
-    post_zone_set(client, paired_device, device_key, zones, SECOND_ACTIVATION, frame={"width": 640, "height": 480})
+    post_zone_set(client, device_token, zones, SECOND_ACTIVATION, frame={"width": 640, "height": 480})
 
     assert change_kinds_of("Main") == ["frame"]
     assert change_kinds_of("Area") == ["frame"]
 
 
 @pytest.mark.spec("SR-89")
-def test_zone_returning_after_a_gap_is_a_new_zone(client, paired_device, device_key):
-    activate_zone_sets(client, paired_device, device_key, [line_zone("Main")], [], [line_zone("Main")])
+def test_zone_returning_after_a_gap_is_a_new_zone(client, paired_device, device_token):
+    activate_zone_sets(client, paired_device, device_token, [line_zone("Main")], [], [line_zone("Main")])
 
     assert Zone.objects.filter(name="Main").count() == 2
     assert Zone.objects.filter(name="Main", ended_at=None).count() == 1

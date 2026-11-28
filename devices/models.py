@@ -12,8 +12,8 @@ def generate_device_id() -> str:
 
 
 class DeviceQuerySet(models.QuerySet):
-    def create_paired(self, owner, name: str, public_key: bytes) -> "Device":
-        return self.create(owner=owner, name=name, public_key=public_key, paired_at=timezone.now())
+    def create_paired(self, owner, name: str, token_hash: str) -> "Device":
+        return self.create(owner=owner, name=name, token_hash=token_hash, paired_at=timezone.now())
 
 
 class Device(models.Model):
@@ -30,7 +30,7 @@ class Device(models.Model):
     id = models.CharField(primary_key=True, max_length=20, default=generate_device_id, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="devices")
     name = models.CharField(max_length=100)
-    public_key = models.BinaryField(unique=True)
+    token_hash = models.CharField(max_length=64, unique=True, null=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     is_public = models.BooleanField(default=False)
     badge = models.CharField(max_length=10, choices=Badge.choices, default=Badge.NEW)
@@ -45,9 +45,10 @@ class Device(models.Model):
         return f"{self.name} ({self.id})"
 
     def revoke_key(self, reason: str) -> None:
-        RevokedDeviceKey.objects.update_or_create(
-            public_key=bytes(self.public_key), defaults={"device_id": self.id, "reason": reason}
-        )
+        if self.token_hash:
+            RevokedDeviceKey.objects.update_or_create(
+                token_hash=self.token_hash, defaults={"device_id": self.id, "reason": reason}
+            )
 
     @transaction.atomic
     def unpair_by_device(self) -> None:
@@ -63,19 +64,17 @@ class Device(models.Model):
 
     @transaction.atomic
     def unblock(self) -> None:
-        RevokedDeviceKey.objects.filter(
-            public_key=bytes(self.public_key), reason=RevokedDeviceKey.Reason.BLOCKED
-        ).delete()
+        RevokedDeviceKey.objects.filter(token_hash=self.token_hash, reason=RevokedDeviceKey.Reason.BLOCKED).delete()
         self.status = self.Status.ACTIVE
         self.save(update_fields=["status"])
 
     @transaction.atomic
-    def replace_key(self, new_public_key: bytes) -> None:
+    def replace_key(self, new_token_hash: str) -> None:
         self.revoke_key(RevokedDeviceKey.Reason.REPLACED)
-        self.public_key = new_public_key
+        self.token_hash = new_token_hash
         self.status = self.Status.ACTIVE
         self.paired_at = timezone.now()
-        self.save(update_fields=["public_key", "status", "paired_at"])
+        self.save(update_fields=["token_hash", "status", "paired_at"])
         self.counting_points.update(needs_check=True)
 
     @transaction.atomic
@@ -93,7 +92,7 @@ class RevokedDeviceKey(models.Model):
         DELETED = "deleted"
 
     device_id = models.CharField(max_length=20, db_index=True)
-    public_key = models.BinaryField(unique=True)
+    token_hash = models.CharField(max_length=64, unique=True, null=True)
     revoked_at = models.DateTimeField(auto_now=True)
     reason = models.CharField(max_length=10, choices=Reason.choices)
 

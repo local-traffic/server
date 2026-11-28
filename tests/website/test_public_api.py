@@ -19,8 +19,8 @@ def fresh_cache_and_time():
 
 
 @pytest.fixture
-def public_device(client, paired_device, device_key):
-    post_zone_set(client, paired_device, device_key, ZONES, "2026-11-05T13:00:00Z")
+def public_device(client, paired_device, device_token):
+    post_zone_set(client, device_token, ZONES, "2026-11-05T13:00:00Z")
     paired_device.is_public = True
     paired_device.save()
     for zone in Zone.objects.all():
@@ -30,13 +30,13 @@ def public_device(client, paired_device, device_key):
     return paired_device
 
 
-def report_buckets(client, device, device_key, zones, buckets_by_zone_and_start):
+def report_buckets(client, device, device_token, zones, buckets_by_zone_and_start):
     zones_hash = hash_zone_set(zones, FRAME)
     buckets = [
         count_bucket(zone_name, zones_hash, start, counts, observed_s)
         for (zone_name, start), (counts, observed_s) in buckets_by_zone_and_start.items()
     ]
-    assert post_buckets(client, device, device_key, buckets).status_code == 200
+    assert post_buckets(client, device_token, buckets).status_code == 200
 
 
 def main_point_id() -> int:
@@ -132,11 +132,11 @@ def test_device_page_lists_only_public_points_to_visitors(client, owner_client, 
 
 
 @pytest.mark.spec("SR-86")
-def test_counts_are_summed_to_steps_with_observed_time(client, public_device, device_key):
+def test_counts_are_summed_to_steps_with_observed_time(client, public_device, device_token):
     report_buckets(
         client,
         public_device,
-        device_key,
+        device_token,
         ZONES,
         {
             ("Main", "2026-11-05T14:00:00Z"): ({"in": {"car": 2}}, 300),
@@ -157,8 +157,8 @@ def test_counts_are_summed_to_steps_with_observed_time(client, public_device, de
 
 
 @pytest.mark.spec("SR-86")
-def test_steps_without_buckets_are_listed_as_not_observed(client, public_device, device_key):
-    report_buckets(client, public_device, device_key, ZONES, {("Main", "2026-11-05T14:05:00Z"): ({}, 300)})
+def test_steps_without_buckets_are_listed_as_not_observed(client, public_device, device_token):
+    report_buckets(client, public_device, device_token, ZONES, {("Main", "2026-11-05T14:05:00Z"): ({}, 300)})
 
     counts_steps = fetch_counts(client, main_point_id(), to="2026-11-05T14:15:00Z").json()["steps"]
 
@@ -170,12 +170,12 @@ def test_steps_without_buckets_are_listed_as_not_observed(client, public_device,
 
 
 @pytest.mark.spec("SR-86")
-def test_daily_steps_follow_prague_midnight(client, public_device, device_key):
+def test_daily_steps_follow_prague_midnight(client, public_device, device_token):
     with time_machine.travel("2026-11-07T00:00:00Z", tick=False):
         report_buckets(
             client,
             public_device,
-            device_key,
+            device_token,
             ZONES,
             {
                 ("Main", "2026-11-05T22:55:00Z"): ({"in": {"car": 1}}, 300),
@@ -211,15 +211,15 @@ def test_invalid_count_query_is_rejected(client, public_device, bad_query):
 
 
 @pytest.mark.spec("SR-86")
-def test_merged_point_sums_both_zones_and_caps_observed_time(client, owner_client, public_device, device_key):
+def test_merged_point_sums_both_zones_and_caps_observed_time(client, owner_client, public_device, device_token):
     report_buckets(
-        client, public_device, device_key, ZONES, {("Main", "2026-11-05T14:10:00Z"): ({"in": {"car": 2}}, 180)}
+        client, public_device, device_token, ZONES, {("Main", "2026-11-05T14:10:00Z"): ({"in": {"car": 2}}, 180)}
     )
-    post_zone_set(client, public_device, device_key, RENAMED_ZONES, "2026-11-05T14:13:00Z")
+    post_zone_set(client, device_token, RENAMED_ZONES, "2026-11-05T14:13:00Z")
     report_buckets(
         client,
         public_device,
-        device_key,
+        device_token,
         RENAMED_ZONES,
         {("Main Crossing", "2026-11-05T14:10:00Z"): ({"in": {"car": 1}}, 180)},
     )
@@ -236,9 +236,9 @@ def test_merged_point_sums_both_zones_and_caps_observed_time(client, owner_clien
 
 
 @pytest.mark.spec("SR-86")
-def test_counts_list_the_zone_changes_in_range(client, owner_client, public_device, device_key):
+def test_counts_list_the_zone_changes_in_range(client, owner_client, public_device, device_token):
     moved_zones = [line_zone("Main", geometry=((0.2, 0.8), (0.8, 0.8))), polygon_zone("Area")]
-    post_zone_set(client, public_device, device_key, moved_zones, "2026-11-05T14:30:00Z")
+    post_zone_set(client, device_token, moved_zones, "2026-11-05T14:30:00Z")
 
     change_markers = fetch_counts(owner_client, main_point_id()).json()["changes"]
 
@@ -246,11 +246,11 @@ def test_counts_list_the_zone_changes_in_range(client, owner_client, public_devi
 
 
 @pytest.mark.spec("SR-84")
-def test_sparklines_cover_the_last_two_hours_per_public_point(client, public_device, device_key):
+def test_sparklines_cover_the_last_two_hours_per_public_point(client, public_device, device_token):
     report_buckets(
         client,
         public_device,
-        device_key,
+        device_token,
         ZONES,
         {
             ("Main", "2026-11-05T15:50:00Z"): ({"in": {"car": 2, "bus": 1}, "out": {"car": 1}}, 300),
@@ -281,21 +281,21 @@ def fetch_distributions(api_client, point_id: int, **query):
     return api_client.get(f"/api/v1/counting_points/{point_id}/distributions", query)
 
 
-def report_measured_buckets(client, device, device_key, histograms_by_start: dict) -> None:
+def report_measured_buckets(client, device, device_token, histograms_by_start: dict) -> None:
     zones_hash = hash_zone_set(ZONES, FRAME)
     buckets = [
         count_bucket("Main", zones_hash, start, {"in": {"car": 9}, "out": {"car": 4}}) | histograms
         for start, histograms in histograms_by_start.items()
     ]
-    assert post_buckets(client, device, device_key, buckets).status_code == 200
+    assert post_buckets(client, device_token, buckets).status_code == 200
 
 
 @pytest.mark.spec("SR-134")
-def test_distributions_sum_windows_and_classes_per_key(client, public_device, device_key):
+def test_distributions_sum_windows_and_classes_per_key(client, public_device, device_token):
     report_measured_buckets(
         client,
         public_device,
-        device_key,
+        device_token,
         {
             "2026-11-05T14:00:00Z": {
                 "speed_histogram": {"in": {"car": [0, 2, 3], "bicycle": [1]}, "out": {"car": [0, 0, 0, 4]}},
@@ -318,8 +318,8 @@ def test_distributions_sum_windows_and_classes_per_key(client, public_device, de
 
 
 @pytest.mark.spec("SR-134")
-def test_distributions_without_measurements_are_empty(client, public_device, device_key):
-    report_measured_buckets(client, public_device, device_key, {"2026-11-05T14:00:00Z": {}})
+def test_distributions_without_measurements_are_empty(client, public_device, device_token):
+    report_measured_buckets(client, public_device, device_token, {"2026-11-05T14:00:00Z": {}})
 
     distributions = fetch_distributions(client, main_point_id()).json()
 

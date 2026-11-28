@@ -1,7 +1,7 @@
 import hashlib
 import json
 
-from tests.device_signing import build_envelope, post_signed_json
+from tests.device_tokens import build_envelope, post_device_json
 
 DEFAULT_FRAME = {"width": 1280, "height": 720}
 
@@ -29,15 +29,14 @@ def hash_zone_set(zones: list[dict], frame: dict) -> str:
     return "sha256:" + hashlib.sha256(canonical_zone_set.encode()).hexdigest()
 
 
-def build_zone_set_body(device_id: str, zones: list[dict], active_from: str, frame: dict = DEFAULT_FRAME) -> dict:
-    return build_envelope(
-        device_id, zone_set_hash=hash_zone_set(zones, frame), active_from=active_from, frame=frame, zones=zones
-    )
+def reported_zone_set(zones: list[dict], active_from: str, frame: dict = DEFAULT_FRAME) -> dict:
+    return {"zone_set_hash": hash_zone_set(zones, frame), "active_from": active_from, "frame": frame, "zones": zones}
 
 
-def post_zone_set(client, device, device_key, zones: list[dict], active_from: str, frame: dict = DEFAULT_FRAME):
-    zone_set_body = build_zone_set_body(device.id, zones, active_from, frame)
-    return post_signed_json(client, "zones", zone_set_body, device_key, device.id)
+def post_zone_set(client, device_token, zones: list[dict], active_from: str, frame: dict = DEFAULT_FRAME):
+    """A zone set travels inside a buckets request; here without buckets."""
+    zone_set_body = build_envelope(zone_sets=[reported_zone_set(zones, active_from, frame)])
+    return post_device_json(client, "buckets", zone_set_body, device_token)
 
 
 def count_bucket(zone_name: str, zone_set_hash: str, start: str, counts=None, observed_s: int = 300) -> dict:
@@ -51,5 +50,5 @@ def count_bucket(zone_name: str, zone_set_hash: str, start: str, counts=None, ob
     }
 
 
-def post_buckets(client, device, device_key, buckets: list[dict]):
-    return post_signed_json(client, "buckets", build_envelope(device.id, buckets=buckets), device_key, device.id)
+def post_buckets(client, device_token, buckets: list[dict], zone_sets: list[dict] | None = None):
+    return post_device_json(client, "buckets", build_envelope(buckets=buckets, zone_sets=zone_sets or []), device_token)

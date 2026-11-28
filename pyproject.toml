@@ -9,7 +9,6 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "python-dotenv>=1.2.4",
     "gunicorn>=26.2.0",
-    "cryptography>=50.0.2",
     "django-allauth[socialaccount]>=65.21.1",
 ]
 

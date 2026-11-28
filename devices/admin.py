@@ -18,14 +18,10 @@ class DeviceAdmin(admin.ModelAdmin):
     list_display = ["name", "id", "owner", "status", "badge", "is_public", "last_report_at", "software_version"]
     list_filter = ["badge", "status", "is_public", "software_version"]
     search_fields = ["name", "id", "owner__username"]
-    readonly_fields = ["id", "public_key_hex", "status", "created_at", "paired_at", "last_report_at", "scene_preview"]
-    exclude = ["public_key"]
+    readonly_fields = ["id", "status", "created_at", "paired_at", "last_report_at", "scene_preview"]
+    exclude = ["token_hash"]
     inlines = [CountingPointInline]
     actions = ["mark_verified", "mark_flagged", "reset_to_new", "block_devices", "unblock_devices"]
-
-    @admin.display(description="public key")
-    def public_key_hex(self, device: Device) -> str:
-        return bytes(device.public_key).hex()
 
     @admin.display(description="latest snapshot with zones")
     def scene_preview(self, device: Device) -> str:

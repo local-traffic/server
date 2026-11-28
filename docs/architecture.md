@@ -5,7 +5,7 @@ browser ── static Vue site (plain files)
    │
    └── JSON over HTTPS ──► Django API ──► PostgreSQL
                               ▲              (reachable from the server machine only)
-devices ── signed reports ────┘
+devices ── token reports ─────┘
 ```
 
 | component | technology |

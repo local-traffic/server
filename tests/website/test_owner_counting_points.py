@@ -5,11 +5,9 @@ from tests.report_bodies import line_zone, polygon_zone, post_zone_set
 
 
 @pytest.fixture
-def renamed_zone_device(client, paired_device, device_key):
-    post_zone_set(client, paired_device, device_key, [line_zone("Main"), polygon_zone("Area")], "2026-11-05T14:00:00Z")
-    post_zone_set(
-        client, paired_device, device_key, [line_zone("Main Crossing"), polygon_zone("Area")], "2026-11-05T15:00:00Z"
-    )
+def renamed_zone_device(client, paired_device, device_token):
+    post_zone_set(client, device_token, [line_zone("Main"), polygon_zone("Area")], "2026-11-05T14:00:00Z")
+    post_zone_set(client, device_token, [line_zone("Main Crossing"), polygon_zone("Area")], "2026-11-05T15:00:00Z")
     return paired_device
 
 
@@ -111,9 +109,9 @@ def test_merge_of_zones_alive_at_the_same_time_is_refused(owner_client, renamed_
 
 
 @pytest.mark.spec("SR-89")
-def test_merge_of_a_line_into_a_polygon_is_refused(client, owner_client, paired_device, device_key):
-    post_zone_set(client, paired_device, device_key, [polygon_zone("Area")], "2026-11-05T14:00:00Z")
-    post_zone_set(client, paired_device, device_key, [line_zone("Main")], "2026-11-05T15:00:00Z")
+def test_merge_of_a_line_into_a_polygon_is_refused(client, owner_client, paired_device, device_token):
+    post_zone_set(client, device_token, [polygon_zone("Area")], "2026-11-05T14:00:00Z")
+    post_zone_set(client, device_token, [line_zone("Main")], "2026-11-05T15:00:00Z")
 
     merge_response = post_merge(owner_client, counting_point_of("Main"), counting_point_of("Area"))
 
@@ -124,7 +122,7 @@ def test_merge_of_a_line_into_a_polygon_is_refused(client, owner_client, paired_
 def test_merge_with_a_point_of_another_device_is_refused(owner_client, renamed_zone_device, device_owner):
     from devices.models import Device
 
-    other_device = Device.objects.create_paired(owner=device_owner, name="Other", public_key=b"o" * 32)
+    other_device = Device.objects.create_paired(owner=device_owner, name="Other", token_hash="o" * 64)
     foreign_point = CountingPoint.objects.create(device=other_device, name="Foreign")
 
     assert post_merge(owner_client, counting_point_of("Main Crossing"), foreign_point).status_code == 409

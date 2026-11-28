@@ -8,14 +8,14 @@ from pydantic import BaseModel, Field
 from devices.models import Device
 from devices.snapshot_files import write_scene_snapshot
 from reporting.device_authentication import authenticate_device
+from reporting.device_endpoints import log_rejected_token, process_device_report, read_post_body
 from reporting.envelope import ReportFormat, SoftwareVersion, UtcTimestamp, validate_report_body
 from reporting.models import ReportRequest, SceneSnapshot
 from reporting.rejections import ReportRejection, invalid_field
-from reporting.signed_endpoints import SignedBody, log_rejected_signature, process_signed_report, read_post_body
 
 MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024
 JPEG_START_MARKER = b"\xff\xd8\xff"
-SIGNED_SNAPSHOT_HEADERS = ("X-Report-Format", "X-Captured-At", "X-Zone-Set-Hash")
+LOGGED_SNAPSHOT_HEADERS = ("X-Report-Format", "X-Captured-At", "X-Zone-Set-Hash")
 
 
 class SnapshotHeaders(BaseModel):
@@ -32,9 +32,10 @@ class SnapshotUpload(NamedTuple):
     jpeg_bytes: bytes
 
 
-def build_signed_snapshot_message(request_headers, jpeg_bytes: bytes) -> bytes:
-    signed_header_values = [request_headers.get(header_name, "") for header_name in SIGNED_SNAPSHOT_HEADERS]
-    return "\n".join([*signed_header_values, hashlib.sha256(jpeg_bytes).hexdigest()]).encode()
+def describe_snapshot_request(request_headers, jpeg_bytes: bytes) -> bytes:
+    """What the request log keeps of a snapshot: its headers and the image hash, not the image."""
+    logged_header_values = [request_headers.get(header_name, "") for header_name in LOGGED_SNAPSHOT_HEADERS]
+    return "\n".join([*logged_header_values, hashlib.sha256(jpeg_bytes).hexdigest()]).encode()
 
 
 def parse_snapshot_upload(request_headers, jpeg_bytes: bytes) -> SnapshotUpload:
@@ -69,15 +70,14 @@ def store_scene_snapshot(device: Device, snapshot_upload: SnapshotUpload, report
 def receive_snapshot(request: HttpRequest) -> JsonResponse:
     try:
         jpeg_bytes = read_post_body(request, MAX_SNAPSHOT_BYTES)
-        signed_message = build_signed_snapshot_message(request.headers, jpeg_bytes)
-        device = authenticate_device(request.headers, signed_message)
+        device = authenticate_device(request.headers)
     except ReportRejection as rejection:
-        log_rejected_signature(request, rejection)
+        log_rejected_token(request, rejection)
         return rejection.as_response()
 
-    def parse_upload(reporting_device: Device) -> tuple[SnapshotUpload, SnapshotHeaders]:
+    def parse_upload() -> tuple[SnapshotUpload, SnapshotHeaders]:
         snapshot_upload = parse_snapshot_upload(request.headers, jpeg_bytes)
         return snapshot_upload, snapshot_upload.snapshot_headers
 
-    signed_body = SignedBody(signed_message, request.headers["X-Signature"])
-    return process_signed_report(device, "snapshots", signed_body, parse_upload, store_scene_snapshot)
+    logged_body = describe_snapshot_request(request.headers, jpeg_bytes)
+    return process_device_report(device, "snapshots", logged_body, parse_upload, store_scene_snapshot)

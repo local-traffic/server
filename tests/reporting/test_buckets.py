@@ -19,8 +19,8 @@ SERVER_TIME = "2026-11-05T14:31:30Z"
 
 
 @pytest.fixture
-def device_with_zones(client, paired_device, device_key):
-    assert post_zone_set(client, paired_device, device_key, ZONES, "2026-11-05T14:00:00Z").status_code == 200
+def device_with_zones(client, paired_device, device_token):
+    assert post_zone_set(client, device_token, ZONES, "2026-11-05T14:00:00Z").status_code == 200
     return paired_device
 
 
@@ -37,19 +37,20 @@ def assert_rejected(bucket_response, http_status: int, error_code: str):
 
 
 @pytest.mark.spec("SR-63")
-def test_buckets_are_stored_and_linked_to_their_zone(client, device_with_zones, device_key):
+def test_buckets_are_stored_and_linked_to_their_zone(client, device_with_zones, device_token):
     buckets = [
         count_bucket("Main", ZONES_HASH, WINDOW_START, {"in": {"car": 12}, "out": {"truck": 1}}),
         count_bucket("Area", ZONES_HASH, WINDOW_START, {"zone_enter": {"car": 4}}),
     ]
 
-    bucket_response = post_buckets(client, device_with_zones, device_key, buckets)
+    bucket_response = post_buckets(client, device_token, buckets)
 
     assert bucket_response.status_code == 200
     assert bucket_response.json() | {"server_time": None} == {
         "accepted": 2,
         "duplicates": 0,
         "conflicts": 0,
+        "zone_sets_stored": 0,
         "server_time": None,
         "device_status": "active",
         "notice": None,
@@ -63,52 +64,47 @@ def test_buckets_are_stored_and_linked_to_their_zone(client, device_with_zones, 
 
 
 @pytest.mark.spec("SR-63")
-def test_request_without_buckets_is_invalid(client, device_with_zones, device_key):
-    assert_rejected(post_buckets(client, device_with_zones, device_key, []), 400, "invalid_field")
-
-
-@pytest.mark.spec("SR-63")
-def test_more_than_288_buckets_are_too_many(client, device_with_zones, device_key):
+def test_more_than_288_buckets_are_too_many(client, device_with_zones, device_token):
     too_many_buckets = [count_bucket("Main", ZONES_HASH, WINDOW_START)] * 289
 
-    assert_rejected(post_buckets(client, device_with_zones, device_key, too_many_buckets), 413, "too_many_buckets")
+    assert_rejected(post_buckets(client, device_token, too_many_buckets), 413, "too_many_buckets")
 
 
 @pytest.mark.spec("SR-63")
 @pytest.mark.parametrize("unaligned_start", ["2026-11-05T14:26:00Z", "2026-11-05T14:25:00.500Z"])
-def test_start_not_aligned_to_five_minutes_is_invalid(client, device_with_zones, device_key, unaligned_start):
+def test_start_not_aligned_to_five_minutes_is_invalid(client, device_with_zones, device_token, unaligned_start):
     misaligned_bucket = count_bucket("Main", ZONES_HASH, unaligned_start)
 
-    assert_rejected(post_buckets(client, device_with_zones, device_key, [misaligned_bucket]), 400, "invalid_field")
+    assert_rejected(post_buckets(client, device_token, [misaligned_bucket]), 400, "invalid_field")
 
 
 @pytest.mark.spec("SR-63")
-def test_duration_other_than_300_is_invalid(client, device_with_zones, device_key):
+def test_duration_other_than_300_is_invalid(client, device_with_zones, device_token):
     hourly_bucket = count_bucket("Main", ZONES_HASH, "2026-11-05T14:00:00Z") | {"duration_s": 3600}
 
-    assert_rejected(post_buckets(client, device_with_zones, device_key, [hourly_bucket]), 400, "invalid_field")
+    assert_rejected(post_buckets(client, device_token, [hourly_bucket]), 400, "invalid_field")
 
 
 @pytest.mark.spec("SR-63")
-def test_start_more_than_five_minutes_in_the_future_is_invalid(client, device_with_zones, device_key):
+def test_start_more_than_five_minutes_in_the_future_is_invalid(client, device_with_zones, device_token):
     future_bucket = count_bucket("Main", ZONES_HASH, "2026-11-05T14:40:00Z")
 
-    assert_rejected(post_buckets(client, device_with_zones, device_key, [future_bucket]), 400, "invalid_field")
+    assert_rejected(post_buckets(client, device_token, [future_bucket]), 400, "invalid_field")
 
 
 @pytest.mark.spec("SR-63")
 @pytest.mark.parametrize("observed_s", [-1, 301, 12.5])
-def test_observed_seconds_outside_the_window_are_invalid(client, device_with_zones, device_key, observed_s):
+def test_observed_seconds_outside_the_window_are_invalid(client, device_with_zones, device_token, observed_s):
     bucket = count_bucket("Main", ZONES_HASH, WINDOW_START, observed_s=observed_s)
 
-    assert_rejected(post_buckets(client, device_with_zones, device_key, [bucket]), 400, "invalid_field")
+    assert_rejected(post_buckets(client, device_token, [bucket]), 400, "invalid_field")
 
 
 @pytest.mark.spec("SR-63")
-def test_empty_bucket_with_partial_observation_is_valid(client, device_with_zones, device_key):
+def test_empty_bucket_with_partial_observation_is_valid(client, device_with_zones, device_token):
     quiet_bucket = count_bucket("Main", ZONES_HASH, WINDOW_START, counts={}, observed_s=0)
 
-    assert post_buckets(client, device_with_zones, device_key, [quiet_bucket]).json()["accepted"] == 1
+    assert post_buckets(client, device_token, [quiet_bucket]).json()["accepted"] == 1
 
 
 @pytest.mark.spec("SR-63")
@@ -125,44 +121,44 @@ def test_empty_bucket_with_partial_observation_is_valid(client, device_with_zone
     ],
     ids=["polygon-key-on-line", "line-key-on-polygon", "unknown-key", "negative", "empty-class", "long-class", "float"],
 )
-def test_counts_must_fit_the_zone_type(client, device_with_zones, device_key, zone_name, wrong_counts):
+def test_counts_must_fit_the_zone_type(client, device_with_zones, device_token, zone_name, wrong_counts):
     wrong_bucket = count_bucket(zone_name, ZONES_HASH, WINDOW_START, wrong_counts)
 
-    assert_rejected(post_buckets(client, device_with_zones, device_key, [wrong_bucket]), 400, "invalid_field")
+    assert_rejected(post_buckets(client, device_token, [wrong_bucket]), 400, "invalid_field")
 
 
 @pytest.mark.spec("SR-63")
-def test_unknown_zone_set_asks_for_the_zones_first(client, device_with_zones, device_key):
+def test_unknown_zone_set_asks_for_the_zones_first(client, device_with_zones, device_token):
     unknown_set_bucket = count_bucket("Main", "sha256:unknown", WINDOW_START)
 
-    assert_rejected(post_buckets(client, device_with_zones, device_key, [unknown_set_bucket]), 409, "unknown_zone_set")
+    assert_rejected(post_buckets(client, device_token, [unknown_set_bucket]), 409, "unknown_zone_set")
 
 
 @pytest.mark.spec("SR-63")
-def test_zone_name_not_in_its_zone_set_is_invalid(client, device_with_zones, device_key):
+def test_zone_name_not_in_its_zone_set_is_invalid(client, device_with_zones, device_token):
     stray_bucket = count_bucket("Nowhere", ZONES_HASH, WINDOW_START)
 
-    assert_rejected(post_buckets(client, device_with_zones, device_key, [stray_bucket]), 400, "invalid_field")
+    assert_rejected(post_buckets(client, device_token, [stray_bucket]), 400, "invalid_field")
 
 
 @pytest.mark.spec("SR-63")
-def test_zone_set_of_another_device_is_unknown(client, device_with_zones, device_key, device_owner):
+def test_zone_set_of_another_device_is_unknown(client, device_with_zones, device_token, device_owner):
     from devices.models import Device
-    from tests.device_signing import SimulatedDeviceKey
+    from tests.device_tokens import SimulatedDeviceToken
 
-    other_key = SimulatedDeviceKey()
-    other_device = Device.objects.create_paired(owner=device_owner, name="Other", public_key=other_key.public_key_bytes)
+    other_device_token = SimulatedDeviceToken()
+    Device.objects.create_paired(owner=device_owner, name="Other", token_hash=other_device_token.token_hash)
     foreign_bucket = count_bucket("Main", ZONES_HASH, WINDOW_START)
 
-    assert_rejected(post_buckets(client, other_device, other_key, [foreign_bucket]), 409, "unknown_zone_set")
+    assert_rejected(post_buckets(client, other_device_token, [foreign_bucket]), 409, "unknown_zone_set")
 
 
 @pytest.mark.spec("SR-63")
-def test_resent_bucket_is_a_duplicate(client, device_with_zones, device_key):
+def test_resent_bucket_is_a_duplicate(client, device_with_zones, device_token):
     bucket = count_bucket("Main", ZONES_HASH, WINDOW_START)
-    post_buckets(client, device_with_zones, device_key, [bucket])
+    post_buckets(client, device_token, [bucket])
 
-    resend_response = post_buckets(client, device_with_zones, device_key, [bucket])
+    resend_response = post_buckets(client, device_token, [bucket])
 
     assert resend_response.json()["accepted"] == 0
     assert resend_response.json()["duplicates"] == 1
@@ -171,11 +167,11 @@ def test_resent_bucket_is_a_duplicate(client, device_with_zones, device_key):
 
 @pytest.mark.spec("SR-63")
 @pytest.mark.spec("SR-81")
-def test_bucket_with_other_counts_for_the_same_key_keeps_the_first(client, device_with_zones, device_key):
-    post_buckets(client, device_with_zones, device_key, [count_bucket("Main", ZONES_HASH, WINDOW_START)])
+def test_bucket_with_other_counts_for_the_same_key_keeps_the_first(client, device_with_zones, device_token):
+    post_buckets(client, device_token, [count_bucket("Main", ZONES_HASH, WINDOW_START)])
     changed_bucket = count_bucket("Main", ZONES_HASH, WINDOW_START, {"in": {"car": 99}})
 
-    conflict_response = post_buckets(client, device_with_zones, device_key, [changed_bucket])
+    conflict_response = post_buckets(client, device_token, [changed_bucket])
 
     assert conflict_response.json()["conflicts"] == 1
     assert CountBucket.objects.get().counts == {"in": {"car": 3}}
@@ -183,37 +179,37 @@ def test_bucket_with_other_counts_for_the_same_key_keeps_the_first(client, devic
 
 
 @pytest.mark.spec("SR-63")
-def test_one_invalid_bucket_rejects_the_whole_request(client, device_with_zones, device_key):
+def test_one_invalid_bucket_rejects_the_whole_request(client, device_with_zones, device_token):
     buckets = [count_bucket("Main", ZONES_HASH, WINDOW_START), count_bucket("Nowhere", ZONES_HASH, WINDOW_START)]
 
-    assert_rejected(post_buckets(client, device_with_zones, device_key, buckets), 400, "invalid_field")
+    assert_rejected(post_buckets(client, device_token, buckets), 400, "invalid_field")
 
 
 @pytest.mark.spec("SR-89")
-def test_backlog_after_a_rename_lands_on_the_old_zone(client, device_with_zones, device_key):
+def test_backlog_after_a_rename_lands_on_the_old_zone(client, device_with_zones, device_token):
     renamed_zones = [line_zone("Main Crossing"), polygon_zone("Area")]
-    post_zone_set(client, device_with_zones, device_key, renamed_zones, "2026-11-05T14:20:00Z")
+    post_zone_set(client, device_token, renamed_zones, "2026-11-05T14:20:00Z")
 
-    post_buckets(client, device_with_zones, device_key, [count_bucket("Main", ZONES_HASH, "2026-11-05T14:15:00Z")])
+    post_buckets(client, device_token, [count_bucket("Main", ZONES_HASH, "2026-11-05T14:15:00Z")])
 
     assert CountBucket.objects.get().zone == Zone.objects.get(name="Main")
 
 
 @pytest.mark.spec("SR-89")
-def test_name_that_came_back_within_a_window_resolves_to_the_newer_zone(client, device_with_zones, device_key):
-    post_zone_set(client, device_with_zones, device_key, [polygon_zone("Area")], "2026-11-05T14:21:00Z")
-    post_zone_set(client, device_with_zones, device_key, ZONES, "2026-11-05T14:23:00Z")
+def test_name_that_came_back_within_a_window_resolves_to_the_newer_zone(client, device_with_zones, device_token):
+    post_zone_set(client, device_token, [polygon_zone("Area")], "2026-11-05T14:21:00Z")
+    post_zone_set(client, device_token, ZONES, "2026-11-05T14:23:00Z")
 
-    post_buckets(client, device_with_zones, device_key, [count_bucket("Main", ZONES_HASH, "2026-11-05T14:20:00Z")])
+    post_buckets(client, device_token, [count_bucket("Main", ZONES_HASH, "2026-11-05T14:20:00Z")])
 
     assert CountBucket.objects.get().zone == Zone.objects.get(name="Main", ended_at=None)
 
 
 @pytest.mark.spec("SR-89")
-def test_window_before_the_zone_existed_is_invalid(client, device_with_zones, device_key):
+def test_window_before_the_zone_existed_is_invalid(client, device_with_zones, device_token):
     early_bucket = count_bucket("Main", ZONES_HASH, "2026-11-05T13:00:00Z")
 
-    assert_rejected(post_buckets(client, device_with_zones, device_key, [early_bucket]), 400, "invalid_field")
+    assert_rejected(post_buckets(client, device_token, [early_bucket]), 400, "invalid_field")
 
 
 SPEED_HISTOGRAM = {"in": {"car": [0, 0, 0, 0, 0, 0, 1, 4, 5, 2]}}
@@ -229,8 +225,8 @@ def measured_bucket(speed_histogram=SPEED_HISTOGRAM, noise_histogram=NOISE_HISTO
 
 @pytest.mark.spec("SR-70")
 @pytest.mark.spec("SR-71")
-def test_speed_and_noise_histograms_are_stored(client, device_with_zones, device_key):
-    assert post_buckets(client, device_with_zones, device_key, [measured_bucket()]).json()["accepted"] == 1
+def test_speed_and_noise_histograms_are_stored(client, device_with_zones, device_token):
+    assert post_buckets(client, device_token, [measured_bucket()]).json()["accepted"] == 1
 
     stored_bucket = CountBucket.objects.get()
     assert stored_bucket.speed_histogram == SPEED_HISTOGRAM
@@ -239,8 +235,8 @@ def test_speed_and_noise_histograms_are_stored(client, device_with_zones, device
 
 @pytest.mark.spec("SR-70")
 @pytest.mark.spec("SR-71")
-def test_bucket_without_histograms_stores_not_measured(client, device_with_zones, device_key):
-    post_buckets(client, device_with_zones, device_key, [count_bucket("Main", ZONES_HASH, WINDOW_START)])
+def test_bucket_without_histograms_stores_not_measured(client, device_with_zones, device_token):
+    post_buckets(client, device_token, [count_bucket("Main", ZONES_HASH, WINDOW_START)])
 
     stored_bucket = CountBucket.objects.get()
     assert stored_bucket.speed_histogram is None
@@ -262,19 +258,17 @@ def test_bucket_without_histograms_stores_not_measured(client, device_with_zones
     ],
     ids=["too-many-speed-bins", "too-many-noise-bins", "negative", "fraction", "wrong-key", "empty-class", "no-class"],
 )
-def test_invalid_histograms_reject_the_request(client, device_with_zones, device_key, bad_bucket):
-    assert_rejected(post_buckets(client, device_with_zones, device_key, [bad_bucket]), 400, "invalid_field")
+def test_invalid_histograms_reject_the_request(client, device_with_zones, device_token, bad_bucket):
+    assert_rejected(post_buckets(client, device_token, [bad_bucket]), 400, "invalid_field")
 
 
 @pytest.mark.spec("SR-70")
 @pytest.mark.spec("SR-71")
-def test_same_bucket_with_other_histograms_is_a_conflict(client, device_with_zones, device_key):
-    post_buckets(client, device_with_zones, device_key, [measured_bucket()])
+def test_same_bucket_with_other_histograms_is_a_conflict(client, device_with_zones, device_token):
+    post_buckets(client, device_token, [measured_bucket()])
 
-    repeated_response = post_buckets(client, device_with_zones, device_key, [measured_bucket()])
-    changed_response = post_buckets(
-        client, device_with_zones, device_key, [measured_bucket(speed_histogram={"in": {"car": [0, 12]}})]
-    )
+    repeated_response = post_buckets(client, device_token, [measured_bucket()])
+    changed_response = post_buckets(client, device_token, [measured_bucket(speed_histogram={"in": {"car": [0, 12]}})])
 
     assert repeated_response.json()["duplicates"] == 1
     assert changed_response.json()["conflicts"] == 1

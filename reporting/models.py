@@ -9,7 +9,6 @@ class ReportRequest(AppendOnlyModel):
     endpoint = models.CharField(max_length=20)
     received_at = models.DateTimeField()
     raw_body = models.BinaryField()
-    signature = models.CharField(max_length=100)
     clock_offset_ms = models.BigIntegerField(null=True)
     is_ntp_synced = models.BooleanField(null=True)
     report_format = models.CharField(max_length=20, blank=True)
