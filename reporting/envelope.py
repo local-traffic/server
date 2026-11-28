@@ -24,8 +24,8 @@ def check_report_format(report_format: str) -> str:
 
 
 UtcTimestamp = Annotated[datetime, BeforeValidator(parse_utc_timestamp)]
-# road users only (RPT-CLS-1): the device never reports any other COCO class
-ReportedClass = Literal["bicycle", "bus", "car", "dog", "motorcycle", "person", "train", "truck"]
+# road users by their COCO name, every other detection as "unknown" (RPT-CLS-1)
+ReportedClass = Literal["bicycle", "bus", "car", "dog", "motorcycle", "person", "train", "truck", "unknown"]
 REPORTED_CLASSES = get_args(ReportedClass)
 ReportFormat = Annotated[str, AfterValidator(check_report_format)]
 

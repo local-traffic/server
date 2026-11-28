@@ -15,9 +15,9 @@ Base URL: `<server>/api/report/v1/`. All endpoints are `POST`. Pairing (`pair`, 
 - **RPT-ENC-2** Times are RFC 3339 in UTC with `Z` (`2026-11-05T14:35:07.412Z`; fractional seconds optional).
   Anything else → `400 invalid_field`.
 - **RPT-ENC-3** Unknown fields anywhere in a body are ignored, and kept in the stored raw request.
-- **RPT-CLS-1** Class names are COCO names of road users only: `bicycle`, `bus`, `car`, `dog`, `motorcycle`,
-  `person`, `train` (trams are detected as trains), `truck`. Any other class in `counts`, the histograms or
-  `trigger_classes` → `400 invalid_field`. The device counts other classes only locally.
+- **RPT-CLS-1** Class names are the COCO names of road users, `bicycle`, `bus`, `car`, `dog`, `motorcycle`,
+  `person`, `train` (trams are detected as trains), `truck`, and `unknown` for every other detection. Any other
+  name in `counts`, the histograms or `trigger_classes` → `400 invalid_field`.
 
 ## Authentication
 Headers on every request except `pair` (which hands out the token, see [pairing.md](pairing.md)):

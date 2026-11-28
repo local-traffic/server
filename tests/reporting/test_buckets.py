@@ -281,7 +281,9 @@ def test_same_bucket_with_other_histograms_is_a_conflict(client, device_with_zon
 
 @pytest.mark.spec("SR-135")
 @pytest.mark.parametrize("non_traffic_class", ["cat", "umbrella", "handbag", "Car"])
-def test_class_that_is_no_road_user_is_invalid(client, device_with_zones, device_token, non_traffic_class):
+def test_class_name_other_than_a_road_user_or_unknown_is_invalid(
+    client, device_with_zones, device_token, non_traffic_class
+):
     bucket = count_bucket("Main", ZONES_HASH, WINDOW_START, {"in": {non_traffic_class: 1}})
 
     assert_rejected(post_buckets(client, device_token, [bucket]), 400, "invalid_field")
@@ -292,3 +294,11 @@ def test_reported_classes_match_the_shared_contract():
     contract_classes = json.loads((Path(__file__).parent.parent / "contract" / "reported_classes.json").read_text())
 
     assert tuple(contract_classes) == REPORTED_CLASSES
+
+
+@pytest.mark.spec("SR-135")
+def test_detections_of_other_classes_are_accepted_as_unknown(client, device_with_zones, device_token):
+    bucket = count_bucket("Main", ZONES_HASH, WINDOW_START, {"in": {"car": 2, "unknown": 1}})
+
+    assert post_buckets(client, device_token, [bucket]).status_code == 200
+    assert CountBucket.objects.get().counts == {"in": {"car": 2, "unknown": 1}}
