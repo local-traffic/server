@@ -4,7 +4,7 @@ Server for localtraffic.live: devices (the `local-traffic` edge app on Raspberry
 the website publishes them. Django + Django Ninja + PostgreSQL (Podman), Vue website in `frontend/`.
 
 ## Start here
-Requirements, designs and decisions live in the knowledge graph of the edge repository (`../knowledge_graph/`,
+Requirements, designs and decisions live in the knowledge graph of the umbrella repo `local-traffic/` (`../knowledge_graph/`,
 `wl outline`, `wl where <file>`); the code is the source of truth for how things work. `docs/` still holds the
 detailed rules (`report_api_v1.md`, `pairing.md`, `zone_lifecycle.md`, `website_api.md`) that the SR nodes cite by
 rule ID, and the runbook `operations.md`. Read `docs/README.md` before changing behaviour.
@@ -14,7 +14,7 @@ rule ID, and the runbook `operations.md`. Read `docs/README.md` before changing 
   refactor. A bug gets a failing test before the fix. Every test names the SR it proves:
   `@pytest.mark.spec("SR-90")`.
 - **Requirement first:** new or changed behaviour → add or change the SR node in the knowledge graph (or the rule
-  in `docs/` it cites), then test, then code, in one commit. Decisions with rejected alternatives are DEC nodes.
+  in `docs/` it cites), then test, then code; the graph change is committed in the umbrella repo on a branch of the same name. Decisions with rejected alternatives are DEC nodes.
 - `scripts/check.sh` must end with `CHECK PASSED` before a commit.
 - One branch per task from `main`; commit after the check passes; never push or merge, the user does.
 - Ask the user before: non-permissive dependencies, changing `author: user` nodes in the knowledge graph, the report contract in a way

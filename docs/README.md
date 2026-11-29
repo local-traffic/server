@@ -1,12 +1,12 @@
 # localtraffic.live server: specification
 
-Requirements, designs and decisions (with the rejected alternatives) are nodes in the knowledge graph of the edge
-repository (`knowledge_graph/`, `wl outline`); the code is the source of truth for how things work, the data model
+Requirements, designs and decisions (with the rejected alternatives) are nodes in the knowledge graph of the umbrella
+repository `local-traffic/` (`../knowledge_graph/`, `wl outline`); the code is the source of truth for how things work, the data model
 is `*/models.py`. These documents hold the detailed rules the SR nodes cite by ID, and the runbook.
 
 ## Reading order
 What the product is, for whom, and what it must and must not do: the user and system requirements in the
-knowledge graph of the edge repository (`knowledge_graph/`, `wl outline`).
+knowledge graph of the umbrella repository (`../knowledge_graph/`, `wl outline`).
 
 | # | document | answers |
 |---|---|---|
