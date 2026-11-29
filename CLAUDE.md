@@ -6,7 +6,7 @@ the website publishes them. Django + Django Ninja + PostgreSQL (Podman), Vue web
 ## Start here
 Requirements, designs and decisions live in the knowledge graph of the umbrella repo `local-traffic/` (`../knowledge_graph/`,
 `wl outline`, `wl where <file>`); the code is the source of truth for how things work. `docs/` still holds the
-detailed rules (`report_api_v1.md`, `pairing.md`, `zone_lifecycle.md`, `website_api.md`) that the SR nodes cite by
+detailed rules (`website_api.md` here; `report_api_v1.md`, `pairing.md`, `zone_lifecycle.md` in the umbrella's `../docs/`) that the SR nodes cite by
 rule ID, and the runbook `operations.md`. Read `docs/README.md` before changing behaviour.
 
 ## Rules for every change
@@ -18,7 +18,7 @@ rule ID, and the runbook `operations.md`. Read `docs/README.md` before changing 
 - `scripts/check.sh` must end with `CHECK PASSED` before a commit.
 - One branch per task from `main`; commit after the check passes; never push or merge, the user does.
 - Ask the user before: non-permissive dependencies, changing `author: user` nodes in the knowledge graph, the report contract in a way
-  that is not additive (`docs/report_api_v1.md`), anything touching real devices.
+  that is not additive (`../docs/report_api_v1.md`), anything touching real devices.
 
 ## Commands
 ```bash
